@@ -99,9 +99,21 @@ function simulate(minutes, st, ratings, rds, n = SIMS, seed = 42) {
 
 // ---------- Chess.com public API (cached, polite) ----------
 class ApiError extends Error {
-  constructor(msg, notFound = false) { super(msg); this.notFound = notFound; }
+  constructor(msg, notFound = false, problem = null) { super(msg); this.notFound = notFound; this.problem = problem; }
 }
 const cache = new Map();
+
+/* A connection problem, worded for the visitor by the page. Kinds: server (Chess.com is
+   failing), limited (it refuses us for now), unreachable (only Chess.com fails), offline. */
+const trouble = (kind, code = null) => new ApiError('Chess.com problem', false, { kind, code });
+
+/* Browsers hide the status of many failed requests, so find out whose side it is on. */
+async function diagnose(url) {
+  if (navigator.onLine === false) return trouble('offline');
+  const probe = (u, o) => fetch(u, { cache: 'no-store', signal: AbortSignal.timeout(10000), ...o }).then(() => true, () => false);
+  if (await probe(url, { mode: 'no-cors' })) return trouble('server');      // it answers, but not properly
+  return trouble(await probe(self.location.href, { method: 'HEAD' }) ? 'unreachable' : 'offline');
+}
 
 async function get(path, maxAge = POLL) {
   let c = cache.get(path);
@@ -115,16 +127,17 @@ async function get(path, maxAge = POLL) {
     const r = await fetch(API + path, { signal: AbortSignal.timeout(20000) });
     if (r.ok) {
       const data = await r.json();
-      cache.set(path, { at: now(), data, err: null });
+      cache.set(path, { at: now(), ok: now(), data, err: null });
       return data;
     }
     if (r.status === 404) { err = new ApiError('Player not found on Chess.com', true); wait = 0; }
     else {
-      err = new ApiError(r.status === 429 ? 'Chess.com asked us to slow down' : 'Chess.com answered with error ' + r.status);
-      if (r.status === 429 || r.status === 403) wait = 300;
+      const limited = r.status === 429 || r.status === 403;
+      err = trouble(limited ? 'limited' : 'server', r.status);
+      if (limited) wait = 300;
     }
-  } catch (e) { err = new ApiError('Chess.com cannot be reached, or is refusing requests right now'); }
-  cache.set(path, { at: now() + wait, data: old, err });   // keep the last good data
+  } catch (e) { err = e instanceof SyntaxError ? trouble('server') : await diagnose(API + path); }
+  cache.set(path, { at: now() + wait, ok: c ? c.ok : null, data: old, err });   // keep the last good data
   if (old) return old;
   throw err;
 }
@@ -313,9 +326,9 @@ async function build(q) {
     games.push(nextGame(games, s, players, { 1: 1, d: 0.5, 0: 0 }[c], { manual: true }));
   }
 
-  let stats = null, warn = null;
+  let stats = null, statsErr = null;
   try { stats = await Promise.all(players.map(playerStats)); }
-  catch (e) { if (e.notFound) throw new ApiError('One of these usernames does not exist on Chess.com'); warn = e.message; }
+  catch (e) { if (e.notFound) throw new ApiError('One of these usernames does not exist on Chess.com'); statsErr = e; }
   const rd = {}, used = {}, scale = { 0: 0, 2: 2 }[q.rd] ?? 1;
   for (const p of ['blitz', 'bullet']) {
     rd[p] = [0, 1].map(j => (stats && stats[j][p].rd) || DEFAULT_RD);
@@ -325,7 +338,7 @@ async function build(q) {
     const r = ratingsAt(k, games, players, stats);
     for (const p in r) for (const j of [0, 1]) {
       if (+q[p + (j + 1)]) r[p][j] = +q[p + (j + 1)];
-      if (!r[p][j]) throw new ApiError(`No ${p} rating available for ${players[j]}; type one in under Settings`);
+      if (!r[p][j]) throw statsErr || new ApiError(`No ${p} rating available for ${players[j]}; type one in under Settings`);
     }
     return r;
   };
@@ -339,12 +352,15 @@ async function build(q) {
   history.push(prediction.p_win[0]);
   const whatIf = st.winner !== null ? [] : [['win1', 1], ['draw', 0.5], ['win2', 0]].map(([label, pts]) => ({
     label, p1: predict(minutes, deriveState([...games, nextGame(games, st, players, pts)], p1, minutes), ratings, used).p_win[0] }));
-  const stale = [...cache].find(([k, c]) => c.err && c.data && players.some(u => k.startsWith(low(u) + '/')));
+  // Chess.com trouble: say which data is affected and since when.
+  const failing = [...cache].filter(([k, c]) => c.err && c.err.problem && players.some(u => k.startsWith(low(u) + '/')));
+  const worst = failing.find(([k]) => k.includes('/games/')) || failing[0];
+  const problem = worst ? { ...worst[1].err.problem, what: worst[0].includes('/games/') ? 'games' : 'ratings', since: worst[1].ok } : null;
   const { rows, ...state } = st;
   return {
     players, format: fmt, state, prediction, history, what_if: whatIf, ratings, rd, api_games: apiGames, manual: codes,
     segments: SEGS.map(s => ({ name: s, minutes: minutes[s] })), last_end: last ? last.end : null, now: now(),
-    api_delay: delay, stale: warn || (stale ? stale[1].err.message : null),
+    api_delay: delay, problem,
     games: games.map((g, i) => ({ ...rows[i], white: g.white, url: g.url, manual: !!g.manual, minutes: (g.end - g.start) / 60 })),
   };
 }
@@ -355,7 +371,7 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
     try { postMessage({ id: e.data.id, data: await build(e.data.q) }); }
     catch (err) {
       if (!(err instanceof ApiError)) console.error(err);
-      postMessage({ id: e.data.id, data: { error: err instanceof ApiError ? err.message : 'Something went wrong: ' + err.message } });
+      postMessage({ id: e.data.id, data: { error: err instanceof ApiError ? err.message : 'Something went wrong: ' + err.message, problem: err.problem || null } });
     }
   };
 }

@@ -36,6 +36,7 @@ svg{display:block;width:100%;height:auto}svg text{fill:var(--ink2);font-size:12p
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th{font-weight:500;color:var(--ink2);font-size:13px;text-align:left}td,th{padding:6px 8px;border-bottom:1px solid var(--grid);white-space:nowrap}.scroll{overflow-x:auto}
 a{color:inherit}.msg{color:var(--ink2);font-size:13px}.warn{border-left:3px solid #fbb315;padding-left:10px}
 .key{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:12px;font-size:12px;color:var(--ink2)}.key span{display:inline-flex;align-items:center;gap:6px;overflow-wrap:anywhere}.key i{flex:none;width:9px;height:9px;border-radius:2px}
+#trouble{background:var(--card);border:1px solid var(--ring);border-left:4px solid #fbb315;border-radius:12px;padding:14px 18px}#trouble strong{font-size:17px}#trouble p{margin:6px 0 0}
 #tip{position:fixed;pointer-events:none;background:var(--card);border:1px solid var(--axis);border-radius:8px;padding:6px 10px;font-size:13px;display:none;z-index:5}
 details summary{cursor:pointer;color:var(--ink2);font-size:13px}details .row{margin-top:10px}
 [hidden]{display:none!important}
@@ -58,6 +59,7 @@ main,#out{grid-template-columns:minmax(0,1fr)}
   <label>P1 bullet rating<input class="num" name="bullet1" type="number" placeholder="auto"></label>
   <label>P2 bullet rating<input class="num" name="bullet2" type="number" placeholder="auto"></label>
 </div></details>
+<div id="trouble" role="alert" hidden></div>
 <div id="msg" class="msg" role="status">Enter a player to start.</div>
 <div id="out" hidden style="display:grid;gap:16px">
   <section class="card">
@@ -98,17 +100,35 @@ const worker=new Worker('engine.js'),waiting=new Map();let nextId=0;
 worker.onmessage=e=>{const w=waiting.get(e.data.id);waiting.delete(e.data.id);if(w)w[0](e.data.data)};
 worker.onerror=()=>{waiting.forEach(w=>w[1](new Error('worker')));waiting.clear()};
 const ask=q=>new Promise((ok,no)=>{const id=++nextId;waiting.set(id,[ok,no]);worker.postMessage({id,q})});
+/* Connection trouble in plain words: whose side it is on, and what it means for this page. */
+function trouble(p){
+  const N=$('#trouble');if(!p){N.hidden=true;N.dataset.t='';return}
+  const T={
+    server:['Chess.com is having technical problems','The problem is on Chess.com\'s side. Your device and this page are fine, and there is nothing you need to fix.'],
+    limited:['Chess.com is not accepting our requests right now','Chess.com is limiting how often it can be asked for data. Your device is fine, and this usually passes by itself.'],
+    unreachable:['Chess.com is not responding','Your internet connection works, so the problem is most likely on Chess.com\'s side. If chess.com opens normally for you, an ad blocker may be stopping this page.'],
+    unclear:['Chess.com is not responding','If other websites open normally for you, the problem is on Chess.com\'s side. If they don\'t, check your internet connection.'],
+    offline:['You seem to be offline','Chess.com can\'t be reached because there is no internet connection. Check your Wi-Fi or mobile data.']};
+  const[head,why]=T[p.kind]||T.unclear,t=p.since?new Date(p.since*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'';
+  const what=!D?'':p.what==='ratings'?'New results still arrive, but the ratings may be slightly out of date.'
+    :'The score and win chances below are the last ones we received'+(t?', at '+t:'')+', and may be out of date.'+(D.what_if.length?' You can enter new results yourself under “'+$('#nh').textContent+'”.':'');
+  const retry=p.kind==='limited'?'This page tries again by itself every few minutes.':'This page keeps trying by itself, about once a minute.';
+  const key=[head,what,p.code].join();if(N.dataset.t===key)return;           // don't re-announce the same notice
+  N.dataset.t=key;N.hidden=false;
+  N.replaceChildren(mk('strong','⚠ '+head),mk('p',why),...(what?[mk('p',what)]:[]),mk('p',retry+(p.code?' (Chess.com error '+p.code+')':''),'msg'));
+}
 async function load(){
   if(!el('p1').value.trim())return;
   active=true;if(busy){again=true;return} busy=true;
   const q=params();history.replaceState(null,'','?'+q);
   if(man){q.set('manual',man);q.set('manual_base',base)}
-  if(!D)$('#msg').textContent='Loading games and running simulations…';
+  if(!D&&$('#trouble').hidden)$('#msg').textContent='Loading games and running simulations…';
   try{
     const d=await ask(Object.fromEntries(q));
     if(again){}                                   // a newer request is queued; skip this answer
-    else if(d.error){$('#msg').textContent=d.error+(D?' (showing the last known state)':'');$('#msg').classList.add('warn')}
-    else{D=d;got=Date.now();man=d.manual;base=d.api_games;render()}
+    else if(d.problem&&d.error){trouble(d.problem);$('#msg').textContent='';$('#msg').classList.remove('warn')}
+    else if(d.error){trouble(null);$('#msg').textContent=d.error+(D?' (showing the last known state)':'');$('#msg').classList.add('warn')}
+    else{D=d;got=Date.now();man=d.manual;base=d.api_games;render();trouble(d.problem)}
   }catch(e){$('#msg').textContent='Something went wrong. Reload the page to try again.';$('#msg').classList.add('warn')}
   busy=false;if(again){again=false;load()}
 }
@@ -169,7 +189,7 @@ function render(){
   D.games.map((g,i)=>[g,i]).reverse().forEach(([g,i])=>{const r=mk('tr');const res=g.pts===1?P[0]+' won':g.pts===0?P[1]+' won':'Draw';
     const c=mk('td');if(g.url&&/^https:\/\/www\.chess\.com\//.test(g.url)){const a=mk('a',res);a.href=g.url;a.target='_blank';a.rel='noopener';c.append(a)}else c.textContent=res+(g.manual?' (entered by you)':'');
     r.append(mk('td',i+1),mk('td',g.phase),mk('td',g.white),c,mk('td',g.phase==='tiebreak'?`${n(g.score[0])} – ${n(g.score[1])} (tb ${n(g.tb[0])} – ${n(g.tb[1])})`:n(g.score[0])+' – '+n(g.score[1])),mk('td',g.manual?'':g.minutes.toFixed(1)),mk('td',pct(D.history[i+1])));tb.append(r)});
-  const M=$('#msg');M.classList.toggle('warn',!!D.stale);M.textContent=(D.stale?'Data may be out of date: '+D.stale+'. ':'')+'Checks for new games every 15 s. '+(D.api_delay!=null?`Chess.com is publishing finished games about ${D.api_delay<90?Math.round(D.api_delay)+' seconds':(D.api_delay/60).toFixed(1)+' minutes'} after they end.`:'Chess.com can take a few minutes to publish a finished game.');
+  const M=$('#msg');M.classList.remove('warn');M.textContent=D.problem?'':'Checks for new games every 15 s. '+(D.api_delay!=null?`Chess.com is publishing finished games about ${D.api_delay<90?Math.round(D.api_delay)+' seconds':(D.api_delay/60).toFixed(1)+' minutes'} after they end.`:'Chess.com can take a few minutes to publish a finished game.');
 }
 function chart(){
   const H=D.history,W=640,h=260,l=40,r=52,t=10,b=26,N=Math.max(H.length-1,1),x=i=>l+(W-l-r)*i/N,y=v=>t+(h-t-b)*(1-v);
