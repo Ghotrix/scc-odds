@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SCC live odds</title>
+<meta name="description" content="Live win chances for Speed Chess Championship matches, from finished games on Chess.com.">
+<style>
+:root{color-scheme:light;--page:#f9f9f9;--card:#fff;--ink:#191919;--ink2:#666;--grid:#e7e7e7;--axis:#c2c2c2;--ring:rgba(11,11,11,.1);--p1:#257de0;--p2:#f47230;--tie:#c2c2c2}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--page:#0b0b0b;--card:#191919;--ink:#efefef;--ink2:#9c9c9c;--grid:#303030;--axis:#474747;--ring:rgba(255,255,255,.1);--p1:#338ced;--p2:#e76624;--tie:#474747}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1080px;margin:0 auto;padding:20px 16px 48px;display:grid;gap:16px}
+form,.row{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+label{display:grid;gap:3px;font-size:12px;color:var(--ink2)}
+input,select,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--axis);border-radius:8px;padding:7px 10px;min-width:0}
+input{width:170px}.num{width:88px}
+button{cursor:pointer}button:hover{border-color:var(--ink2)}button.go{background:var(--ink);color:var(--page);border-color:var(--ink)}
+:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
+.card{background:var(--card);border:1px solid var(--ring);border-radius:12px;padding:18px}
+h2{font-size:15px;margin:0 0 2px}.sub{color:var(--ink2);font-size:13px;margin:0 0 12px}
+.board{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center}
+.side b{display:block;font-size:18px;overflow-wrap:anywhere}.side .pct{font-size:34px;font-weight:600;line-height:1.15}
+.side small{color:var(--ink2)}.right{text-align:right}
+.score{font-size:56px;font-weight:600;line-height:1;text-align:center;white-space:nowrap}
+.state{text-align:center;color:var(--ink2);font-size:13px;margin-top:8px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin:0 6px}
+.bar{display:flex;gap:2px;height:28px;margin-top:16px}.bar i{border-radius:4px;transition:width .4s}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-top:18px}
+.tile span{color:var(--ink2);font-size:13px;display:block}.tile{min-width:0}.tile strong{font-size:22px;font-weight:600;overflow-wrap:anywhere}.tile em{font-style:normal;color:var(--ink2);font-size:13px;display:block}
+.two{display:grid;grid-template-columns:3fr 2fr;gap:16px}.two>*{min-width:0}
+@media(max-width:760px){.two{grid-template-columns:1fr}.score{font-size:40px}.side .pct{font-size:26px}}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--ink2);font-size:12px}
+.h{display:grid;grid-template-columns:92px 1fr 52px;gap:10px;align-items:center;margin:7px 0;font-variant-numeric:tabular-nums}
+.h.w{grid-template-columns:minmax(100px,170px) 1fr 100px}.h i{display:block;height:16px;border-radius:0 4px 4px 0;min-width:2px}.h span:last-child{text-align:right;white-space:nowrap}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th{font-weight:500;color:var(--ink2);font-size:13px;text-align:left}td,th{padding:6px 8px;border-bottom:1px solid var(--grid);white-space:nowrap}.scroll{overflow-x:auto}
+a{color:inherit}.msg{color:var(--ink2);font-size:13px}.warn{border-left:3px solid #fbb315;padding-left:10px}
+.key{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:12px;font-size:12px;color:var(--ink2)}.key span{display:inline-flex;align-items:center;gap:6px;overflow-wrap:anywhere}.key i{flex:none;width:9px;height:9px;border-radius:2px}
+#tip{position:fixed;pointer-events:none;background:var(--card);border:1px solid var(--axis);border-radius:8px;padding:6px 10px;font-size:13px;display:none;z-index:5}
+details summary{cursor:pointer;color:var(--ink2);font-size:13px}details .row{margin-top:10px}
+[hidden]{display:none!important}
+main,#out{grid-template-columns:minmax(0,1fr)}
+@media(max-width:600px){.side b{font-size:15px}.side .dot{margin:0 4px}.board{grid-template-columns:repeat(2,minmax(0,1fr))}.board>:nth-child(2){grid-column:1/-1;order:-1}.card{padding:14px}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.h.w{grid-template-columns:minmax(0,118px) 1fr 96px;overflow-wrap:anywhere}form label{flex:1 1 140px}input{width:100%}.num{width:88px}}
+</style>
+</head>
+<body><main>
+<form id="f">
+  <label>Player 1 (Chess.com name)<input name="p1" required placeholder="MagnusCarlsen" spellcheck="false"></label>
+  <label>Player 2 (blank = latest opponent)<input name="p2" spellcheck="false"></label>
+  <label>Match date, UTC (blank = latest)<input name="date" type="date"></label>
+  <button class="go">Follow match</button>
+</form>
+<details id="set"><summary>Settings</summary><div class="row">
+  <label>Segment lengths<select name="format"><option value="">Auto</option><option value="75">75 / 50 / 25 min</option><option value="90">90 / 60 / 30 min (finals)</option></select></label>
+  <label>Rating uncertainty (RD)<select name="rd"><option value="">Chess.com RD</option><option value="2">Double RD</option><option value="0">Ignore RD</option></select></label>
+  <label>P1 blitz rating<input class="num" name="blitz1" type="number" placeholder="auto"></label>
+  <label>P2 blitz rating<input class="num" name="blitz2" type="number" placeholder="auto"></label>
+  <label>P1 bullet rating<input class="num" name="bullet1" type="number" placeholder="auto"></label>
+  <label>P2 bullet rating<input class="num" name="bullet2" type="number" placeholder="auto"></label>
+</div></details>
+<div id="msg" class="msg" role="status">Enter a player to start.</div>
+<div id="out" hidden style="display:grid;gap:16px">
+  <section class="card">
+    <div class="board">
+      <div class="side"><b id="n1"></b><div class="pct" id="w1"></div><small id="r1"></small></div>
+      <div><div class="score" id="score"></div><div class="state" id="state"></div></div>
+      <div class="side right"><b id="n2"></b><div class="pct" id="w2"></div><small id="r2"></small></div>
+    </div>
+    <div class="bar" id="bar" role="img"><i style="background:var(--p1)"></i><i style="background:var(--p2)"></i></div>
+    <div class="tiles" id="tiles"></div>
+  </section>
+  <div class="two">
+    <section class="card"><h2 id="ht"></h2><p class="sub">After each game; dashed line is an even match</p><div id="line"></div></section>
+    <section class="card" id="finalcard"><h2>Most likely final scores</h2><p class="sub" id="fs"></p><div id="finals"></div><div class="key" id="key"></div></section>
+  </div>
+  <section class="card" id="next">
+    <h2 id="nh"></h2><p class="sub" id="nx"></p><div id="what"></div>
+    <div class="row" style="margin-top:14px"><span class="msg">Chess.com running late? Enter the result yourself; it is replaced when the real one arrives:</span>
+    <button data-m="1" id="m1"></button><button data-m="d">Draw</button><button data-m="0" id="m0"></button><button id="undo" hidden>Undo</button></div>
+  </section>
+  <section class="card"><h2>Games</h2><div class="scroll"><table><thead><tr><th>#</th><th>Segment</th><th>White</th><th>Result</th><th>Score</th><th>Minutes</th><th id="thw"></th></tr></thead><tbody id="games"></tbody></table></div></section>
+</div>
+<p class="msg">A fan-made estimate, not affiliated with Chess.com. Win chances come from simulating the rest of the match with both players' current ratings. Game data: Chess.com public API.</p>
+<div id="tip"></div>
+</main>
+<script>
+const $=s=>document.querySelector(s),F=$('#f'),NAMES=['p1','p2','date','format','rd','blitz1','blitz2','bullet1','bullet2'];
+const el=n=>document.querySelector(`[name=${n}]`);
+let active=false,D=null,man='',base=0,busy=false,again=false,got=0;
+const pct=p=>p>0&&p<.001?'<0.1%':p<1&&p>.999?'>99.9%':(p*100).toFixed(1)+'%';
+const n=x=>Number.isInteger(x)?String(x):x.toFixed(1);
+const mk=(t,txt,c)=>{const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(c)e.className=c;return e};
+const sv=(t,a,txt)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',t);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;return e};
+const q0=new URLSearchParams(location.search);
+NAMES.forEach(k=>{if(q0.get(k))el(k).value=q0.get(k)});
+function params(){const q=new URLSearchParams();NAMES.forEach(k=>{const v=el(k).value.trim();if(v)q.set(k,v)});return q}
+const worker=new Worker('engine.js'),waiting=new Map();let nextId=0;
+worker.onmessage=e=>{const w=waiting.get(e.data.id);waiting.delete(e.data.id);if(w)w[0](e.data.data)};
+worker.onerror=()=>{waiting.forEach(w=>w[1](new Error('worker')));waiting.clear()};
+const ask=q=>new Promise((ok,no)=>{const id=++nextId;waiting.set(id,[ok,no]);worker.postMessage({id,q})});
+async function load(){
+  if(!el('p1').value.trim())return;
+  active=true;if(busy){again=true;return} busy=true;
+  const q=params();history.replaceState(null,'','?'+q);
+  if(man){q.set('manual',man);q.set('manual_base',base)}
+  if(!D)$('#msg').textContent='Loading games and running simulations…';
+  try{
+    const d=await ask(Object.fromEntries(q));
+    if(again){}                                   // a newer request is queued; skip this answer
+    else if(d.error){$('#msg').textContent=d.error+(D?' (showing the last known state)':'');$('#msg').classList.add('warn')}
+    else{D=d;got=Date.now();man=d.manual;base=d.api_games;render()}
+  }catch(e){$('#msg').textContent='Something went wrong. Reload the page to try again.';$('#msg').classList.add('warn')}
+  busy=false;if(again){again=false;load()}
+}
+function reset(){D=null;man='';$('#out').hidden=true;$('#out').style.display='none';load()}
+F.onsubmit=e=>{e.preventDefault();reset()};
+$('#set').onchange=load;
+document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{if(!D)return;man+=b.dataset.m;load()});
+$('#undo').onclick=()=>{man=man.slice(0,-1);load()};
+function clock(){
+  if(!D)return['',''];const s=D.state;
+  if(s.status==='finished')return['Finished',''];
+  if(s.segment==='tiebreak')return['Tiebreak',n(s.tb[0])+' – '+n(s.tb[1])+' in 1+1 games'];
+  const since=D.last_end?(D.now-D.last_end+(Date.now()-got)/1000)/60:0;
+  const f=m=>{m=Math.max(0,m);const t=Math.floor(m*60+.5);return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
+  if(!s.segment_started)return[f(s.minutes_left),'full '+s.segment+' segment · no finished game in it yet'];
+  if(s.break_likely)return[f(s.minutes_left),'in '+s.segment+' · break likely, clock paused'];
+  if(since>30)return[f(s.minutes_left),'in '+s.segment+' after the last game'];
+  // Games follow each other within seconds, so the next one can be assumed to be running.
+  const g=D.games.length+1,run=since-4/60,long={'5+1':14,'3+1':9.5,'1+1':6}[s.segment];
+  return['≈ '+f(s.minutes_left-since),run<long?`in ${s.segment} · game ${g} running ≈ ${f(run)} (estimated)`:`in ${s.segment} · game ${g} likely over, waiting for Chess.com`];
+}
+function tile(a,b,c){const t=mk('div',null,'tile');t.append(mk('span',a),mk('strong',b),mk('em',c||''));return t}
+function tiles(){
+  const s=D.state,p=D.prediction,T=$('#tiles');T.replaceChildren();const[a,b]=clock();
+  T.append(tile('Time left',a,b));
+  if(!p.done){const e=p.exp_score;
+    T.append(tile('Expected final score',e[0].toFixed(1)+' – '+e[1].toFixed(1),'before any tiebreak'));
+    if(s.segment!=='tiebreak')T.append(tile('Chance of a tiebreak',pct(p.p_tie),''));
+    T.append(tile('Games still to play','≈ '+p.exp_games_left.toFixed(1),''),s.status==='pre'?tile('White next','Not known yet','shown after game 1'):tile('White next',D.players[s.next_white],''))}
+}
+function hrow(box,label,v,color,txt,cls,max){const r=mk('div',null,'h '+(cls||''));const b=mk('div'),i=mk('i');i.style.width=(v/max*100)+'%';i.style.background=color;b.append(i);r.append(mk('span',label),b,mk('span',txt));box.append(r)}
+function render(){
+  const{players:P,state:s,prediction:p}=D,w=p.p_win;
+  $('#out').hidden=false;$('#out').style.display='grid';
+  document.title=`${n(s.score[0])}–${n(s.score[1])} · ${P[0]} ${pct(w[0])}`;
+  $('#n1').textContent=P[0];$('#n2').textContent=P[1];
+  $('#n1').prepend(Object.assign(mk('span',null,'dot'),{style:'background:var(--p1);margin-left:0'}));
+  $('#n2').append(Object.assign(mk('span',null,'dot'),{style:'background:var(--p2);margin-right:0'}));
+  $('#w1').textContent=pct(w[0]);$('#w2').textContent=pct(w[1]);
+  [0,1].forEach(j=>$('#r'+(j+1)).textContent=`blitz ${Math.round(D.ratings.blitz[j])} ±${D.rd.blitz[j]} · bullet ${Math.round(D.ratings.bullet[j])} ±${D.rd.bullet[j]}`);
+  $('#score').textContent=n(s.score[0])+' – '+n(s.score[1]);
+  $('#state').textContent=s.status==='finished'?P[s.winner]+(s.tb_games?' won on tiebreak':' won'):s.status==='pre'?'No finished games yet · updates after game 1':'Live · '+s.segment+' · segments '+D.segments.map(x=>x.minutes).join('/');
+  if(D.games.length&&D.now-D.last_end>43200)$('#state').textContent+=' · played '+new Date(D.last_end*1000).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
+  const B=$('#bar');B.setAttribute('aria-label',`Win chance: ${P[0]} ${pct(w[0])}, ${P[1]} ${pct(w[1])}`);
+  [0,1].forEach(j=>{B.children[j].style.width=w[j]*100+'%';B.children[j].hidden=w[j]===0});
+  tiles();
+  $('#ht').textContent=P[0]+' win chance';$('#thw').textContent=P[0]+' win chance';chart();
+  $('#finalcard').hidden=!!p.done;$('.two').style.gridTemplateColumns=p.done?'1fr':'';
+  if(!p.done){$('#fs').textContent=`${P[0]} – ${P[1]}, before any tiebreak`;const X=$('#finals');X.replaceChildren();const m=Math.max(...p.top_lines.map(x=>x[2]));
+    p.top_lines.forEach(([a,b,c])=>hrow(X,n(a)+' – '+n(b),c,a>b?'var(--p1)':b>a?'var(--p2)':'var(--tie)',pct(c),'',m));
+    $('#key').replaceChildren(...[[P[0]+' wins','--p1'],[P[1]+' wins','--p2'],['Level, goes to tiebreak','--tie']].map(([t,c])=>{const e=mk('span'),i=mk('i');i.style.background=`var(${c})`;e.append(i,t);return e}))}
+  $('#nh').textContent='If the next game ends in…';
+  $('#next').hidden=!D.what_if.length&&!man;
+  if(D.what_if.length){$('#nx').textContent=`${P[0]}'s match win chance after that result (now ${pct(w[0])})`;const X=$('#what');X.replaceChildren();
+    const L={win1:P[0]+' wins',draw:'Draw',win2:P[1]+' wins'};D.what_if.forEach(x=>{const d=(x.p1-w[0])*100;hrow(X,L[x.label],x.p1,'var(--p1)',pct(x.p1)+' ('+(d>=0?'+':'−')+Math.abs(d).toFixed(1)+')','w',1)})}
+  $('#m1').textContent=P[0]+' won';$('#m0').textContent=P[1]+' won';$('#undo').hidden=!man;
+  const tb=$('#games');tb.replaceChildren();
+  D.games.map((g,i)=>[g,i]).reverse().forEach(([g,i])=>{const r=mk('tr');const res=g.pts===1?P[0]+' won':g.pts===0?P[1]+' won':'Draw';
+    const c=mk('td');if(g.url&&/^https:\/\/www\.chess\.com\//.test(g.url)){const a=mk('a',res);a.href=g.url;a.target='_blank';a.rel='noopener';c.append(a)}else c.textContent=res+(g.manual?' (entered by you)':'');
+    r.append(mk('td',i+1),mk('td',g.phase),mk('td',g.white),c,mk('td',g.phase==='tiebreak'?`${n(g.score[0])} – ${n(g.score[1])} (tb ${n(g.tb[0])} – ${n(g.tb[1])})`:n(g.score[0])+' – '+n(g.score[1])),mk('td',g.manual?'':g.minutes.toFixed(1)),mk('td',pct(D.history[i+1])));tb.append(r)});
+  const M=$('#msg');M.classList.toggle('warn',!!D.stale);M.textContent=(D.stale?'Data may be out of date: '+D.stale+'. ':'')+'Checks for new games every 15 s. '+(D.api_delay!=null?`Chess.com is publishing finished games about ${D.api_delay<90?Math.round(D.api_delay)+' seconds':(D.api_delay/60).toFixed(1)+' minutes'} after they end.`:'Chess.com can take a few minutes to publish a finished game.');
+}
+function chart(){
+  const H=D.history,W=640,h=260,l=40,r=52,t=10,b=26,N=Math.max(H.length-1,1),x=i=>l+(W-l-r)*i/N,y=v=>t+(h-t-b)*(1-v);
+  const S=sv('svg',{viewBox:`0 0 ${W} ${h}`,role:'img','aria-label':D.players[0]+' win chance after each game; values are in the games table'});
+  [0,.25,.75,1].forEach(v=>S.append(sv('line',{x1:l,x2:W-r,y1:y(v),y2:y(v),stroke:v?'var(--grid)':'var(--axis)'})));
+  [0,.25,.5,.75,1].forEach(v=>S.append(sv('text',{x:l-8,y:y(v)+4,'text-anchor':'end'},v*100+'%')));
+  S.append(sv('line',{x1:l,x2:W-r,y1:y(.5),y2:y(.5),stroke:'var(--ink2)','stroke-width':1.5,'stroke-dasharray':'6 4'}));
+  let prev=null;D.games.forEach((g,i)=>{if(g.phase!==prev){if(prev)S.append(sv('line',{x1:x(i),x2:x(i),y1:t,y2:h-b,stroke:'var(--grid)'}));S.append(sv('text',{x:x(i)+4,y:h-8},g.phase));prev=g.phase}});
+  S.append(sv('polyline',{points:H.map((v,i)=>x(i)+','+y(v)).join(' '),fill:'none',stroke:'var(--p1)','stroke-width':2,'stroke-linejoin':'round','stroke-linecap':'round'}));
+  const e=H.length-1;S.append(sv('circle',{cx:x(e),cy:y(H[e]),r:5,fill:'var(--p1)',stroke:'var(--card)','stroke-width':2}),sv('text',{x:x(e)+9,y:y(H[e])+4,style:'fill:var(--ink);font-weight:600'},pct(H[e])));
+  const c=sv('line',{y1:t,y2:h-b,stroke:'var(--axis)',visibility:'hidden'}),d=sv('circle',{r:4,fill:'var(--p1)',stroke:'var(--card)','stroke-width':2,visibility:'hidden'});S.append(c,d);
+  const T=$('#tip');
+  S.onpointermove=ev=>{const R=S.getBoundingClientRect(),i=Math.max(0,Math.min(e,Math.round(((ev.clientX-R.left)/R.width*W-l)/(W-l-r)*N)));
+    for(const[k,v]of[['x1',x(i)],['x2',x(i)],['visibility','visible']])c.setAttribute(k,v);d.setAttribute('cx',x(i));d.setAttribute('cy',y(H[i]));d.setAttribute('visibility','visible');
+    const g=D.games[i-1];T.replaceChildren(mk('strong',pct(H[i])),mk('div',g?`after game ${i} (${n(g.score[0])} – ${n(g.score[1])})`:'before the match'));T.style.display='block';T.style.left=Math.min(ev.clientX+14,innerWidth-190)+'px';T.style.top=ev.clientY+14+'px'};
+  S.onpointerleave=()=>{T.style.display='none';c.setAttribute('visibility','hidden');d.setAttribute('visibility','hidden')};
+  $('#line').replaceChildren(S);
+}
+setInterval(()=>{if(D&&D.state.status!=='finished')tiles()},1000);
+setInterval(()=>{if(!document.hidden&&active)load()},15000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&active)load()});
+load();
+</script></body></html>
