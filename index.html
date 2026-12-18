@@ -157,43 +157,44 @@ function tiles(){
   if(!p.done){const e=p.exp_score;
     T.append(tile('Expected final score',e[0].toFixed(1)+' – '+e[1].toFixed(1),'before any tiebreak'));
     if(s.segment!=='tiebreak')T.append(tile('Chance of a tiebreak',pct(p.p_tie),''));
-    T.append(tile('Games still to play','≈ '+p.exp_games_left.toFixed(1),''),s.status==='pre'?tile('White next','Not known yet','shown after game 1'):tile('White next',D.players[s.next_white],''))}
+    T.append(tile('Games still to play','≈ '+p.exp_games_left.toFixed(1),''),s.status==='pre'?tile('White next','Not known yet','shown after game 1'):tile('White next',D.names[s.next_white],''))}
 }
 function hrow(box,label,v,color,txt,cls,max){const r=mk('div',null,'h '+(cls||''));const b=mk('div'),i=mk('i');i.style.width=(v/max*100)+'%';i.style.background=color;b.append(i);r.append(mk('span',label),b,mk('span',txt));box.append(r)}
 function render(){
-  const{players:P,state:s,prediction:p}=D,w=p.p_win;
+  const{players:P,names:N,state:s,prediction:p}=D,w=p.p_win;
+  const nameFor=u=>u.toLowerCase()===P[0].toLowerCase()?N[0]:N[1];
   $('#out').hidden=false;$('#out').style.display='grid';
-  document.title=`${n(s.score[0])}–${n(s.score[1])} · ${P[0]} ${pct(w[0])}`;
-  $('#n1').textContent=P[0];$('#n2').textContent=P[1];
+  document.title=`${n(s.score[0])}–${n(s.score[1])} · ${N[0]} ${pct(w[0])}`;
+  $('#n1').textContent=N[0];$('#n2').textContent=N[1];
   $('#n1').prepend(Object.assign(mk('span',null,'dot'),{style:'background:var(--p1);margin-left:0'}));
   $('#n2').append(Object.assign(mk('span',null,'dot'),{style:'background:var(--p2);margin-right:0'}));
   $('#w1').textContent=pct(w[0]);$('#w2').textContent=pct(w[1]);
   [0,1].forEach(j=>$('#r'+(j+1)).textContent=`blitz ${Math.round(D.ratings.blitz[j])} ±${D.rd.blitz[j]} · bullet ${Math.round(D.ratings.bullet[j])} ±${D.rd.bullet[j]}`);
   $('#score').textContent=n(s.score[0])+' – '+n(s.score[1]);
-  $('#state').textContent=s.status==='finished'?P[s.winner]+(s.tb_games?' won on tiebreak':' won'):s.status==='pre'?'No finished games yet · updates after game 1':'Live · '+s.segment+' · segments '+D.segments.map(x=>x.minutes).join('/');
+  $('#state').textContent=s.status==='finished'?N[s.winner]+(s.tb_games?' won on tiebreak':' won'):s.status==='pre'?'No finished games yet · updates after game 1':'Live · '+s.segment+' · segments '+D.segments.map(x=>x.minutes).join('/');
   if(D.games.length&&D.now-D.last_end>43200)$('#state').textContent+=' · played '+new Date(D.last_end*1000).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
-  const B=$('#bar');B.setAttribute('aria-label',`Win chance: ${P[0]} ${pct(w[0])}, ${P[1]} ${pct(w[1])}`);
+  const B=$('#bar');B.setAttribute('aria-label',`Win chance: ${N[0]} ${pct(w[0])}, ${N[1]} ${pct(w[1])}`);
   [0,1].forEach(j=>{B.children[j].style.width=w[j]*100+'%';B.children[j].hidden=w[j]===0});
   tiles();
-  $('#ht').textContent=P[0]+' win chance';$('#thw').textContent=P[0]+' win chance';chart();
+  $('#ht').textContent=N[0]+' win chance';$('#thw').textContent=N[0]+' win chance';chart();
   $('#finalcard').hidden=!!p.done;$('.two').style.gridTemplateColumns=p.done?'1fr':'';
-  if(!p.done){$('#fs').textContent=`${P[0]} – ${P[1]}, before any tiebreak`;const X=$('#finals');X.replaceChildren();const m=Math.max(...p.top_lines.map(x=>x[2]));
+  if(!p.done){$('#fs').textContent=`${N[0]} – ${N[1]}, before any tiebreak`;const X=$('#finals');X.replaceChildren();const m=Math.max(...p.top_lines.map(x=>x[2]));
     p.top_lines.forEach(([a,b,c])=>hrow(X,n(a)+' – '+n(b),c,a>b?'var(--p1)':b>a?'var(--p2)':'var(--tie)',pct(c),'',m));
-    $('#key').replaceChildren(...[[P[0]+' wins','--p1'],[P[1]+' wins','--p2'],['Level, goes to tiebreak','--tie']].map(([t,c])=>{const e=mk('span'),i=mk('i');i.style.background=`var(${c})`;e.append(i,t);return e}))}
+    $('#key').replaceChildren(...[[N[0]+' wins','--p1'],[N[1]+' wins','--p2'],['Level, goes to tiebreak','--tie']].map(([t,c])=>{const e=mk('span'),i=mk('i');i.style.background=`var(${c})`;e.append(i,t);return e}))}
   $('#nh').textContent='If the next game ends in…';
   $('#next').hidden=!D.what_if.length&&!man;
-  if(D.what_if.length){$('#nx').textContent=`${P[0]}'s match win chance after that result (now ${pct(w[0])})`;const X=$('#what');X.replaceChildren();
-    const L={win1:P[0]+' wins',draw:'Draw',win2:P[1]+' wins'};D.what_if.forEach(x=>{const d=(x.p1-w[0])*100;hrow(X,L[x.label],x.p1,'var(--p1)',pct(x.p1)+' ('+(d>=0?'+':'−')+Math.abs(d).toFixed(1)+')','w',1)})}
-  $('#m1').textContent=P[0]+' won';$('#m0').textContent=P[1]+' won';$('#undo').hidden=!man;
+  if(D.what_if.length){$('#nx').textContent=`${N[0]}'s match win chance after that result (now ${pct(w[0])})`;const X=$('#what');X.replaceChildren();
+    const L={win1:N[0]+' wins',draw:'Draw',win2:N[1]+' wins'};D.what_if.forEach(x=>{const d=(x.p1-w[0])*100;hrow(X,L[x.label],x.p1,'var(--p1)',pct(x.p1)+' ('+(d>=0?'+':'−')+Math.abs(d).toFixed(1)+')','w',1)})}
+  $('#m1').textContent=N[0]+' won';$('#m0').textContent=N[1]+' won';$('#undo').hidden=!man;
   const tb=$('#games');tb.replaceChildren();
-  D.games.map((g,i)=>[g,i]).reverse().forEach(([g,i])=>{const r=mk('tr');const res=g.pts===1?P[0]+' won':g.pts===0?P[1]+' won':'Draw';
+  D.games.map((g,i)=>[g,i]).reverse().forEach(([g,i])=>{const r=mk('tr');const res=g.pts===1?N[0]+' won':g.pts===0?N[1]+' won':'Draw';
     const c=mk('td');if(g.url&&/^https:\/\/www\.chess\.com\//.test(g.url)){const a=mk('a',res);a.href=g.url;a.target='_blank';a.rel='noopener';c.append(a)}else c.textContent=res+(g.manual?' (entered by you)':'');
-    r.append(mk('td',i+1),mk('td',g.phase),mk('td',g.white),c,mk('td',g.phase==='tiebreak'?`${n(g.score[0])} – ${n(g.score[1])} (tb ${n(g.tb[0])} – ${n(g.tb[1])})`:n(g.score[0])+' – '+n(g.score[1])),mk('td',g.manual?'':g.minutes.toFixed(1)),mk('td',pct(D.history[i+1])));tb.append(r)});
+    r.append(mk('td',i+1),mk('td',g.phase),mk('td',nameFor(g.white)),c,mk('td',g.phase==='tiebreak'?`${n(g.score[0])} – ${n(g.score[1])} (tb ${n(g.tb[0])} – ${n(g.tb[1])})`:n(g.score[0])+' – '+n(g.score[1])),mk('td',g.manual?'':g.minutes.toFixed(1)),mk('td',pct(D.history[i+1])));tb.append(r)});
   const M=$('#msg');M.classList.remove('warn');M.textContent=D.problem?'':'Checks for new games every 15 s. '+(D.api_delay!=null?`Chess.com is publishing finished games about ${D.api_delay<90?Math.round(D.api_delay)+' seconds':(D.api_delay/60).toFixed(1)+' minutes'} after they end.`:'Chess.com can take a few minutes to publish a finished game.');
 }
 function chart(){
   const H=D.history,W=640,h=260,l=40,r=52,t=10,b=26,N=Math.max(H.length-1,1),x=i=>l+(W-l-r)*i/N,y=v=>t+(h-t-b)*(1-v);
-  const S=sv('svg',{viewBox:`0 0 ${W} ${h}`,role:'img','aria-label':D.players[0]+' win chance after each game; values are in the games table'});
+  const S=sv('svg',{viewBox:`0 0 ${W} ${h}`,role:'img','aria-label':D.names[0]+' win chance after each game; values are in the games table'});
   [0,.25,.75,1].forEach(v=>S.append(sv('line',{x1:l,x2:W-r,y1:y(v),y2:y(v),stroke:v?'var(--grid)':'var(--axis)'})));
   [0,.25,.5,.75,1].forEach(v=>S.append(sv('text',{x:l-8,y:y(v)+4,'text-anchor':'end'},v*100+'%')));
   S.append(sv('line',{x1:l,x2:W-r,y1:y(.5),y2:y(.5),stroke:'var(--ink2)','stroke-width':1.5,'stroke-dasharray':'6 4'}));

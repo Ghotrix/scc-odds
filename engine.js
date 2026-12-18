@@ -166,6 +166,10 @@ let playerStats = async user => {
   }
   return out;
 };
+/* Real name from the player's public profile, if they set one. */
+let playerName = async user => {
+  try { return (await get(low(user), 3600)).name || null; } catch (e) { return null; }
+};
 const orEmpty = p => p.catch(e => { if (e.notFound) return []; throw e; });   // no games that month
 const before = (y, m) => (m > 1 ? [y, m - 1] : [y - 1, 12]);
 
@@ -329,6 +333,7 @@ async function build(q) {
   let stats = null, statsErr = null;
   try { stats = await Promise.all(players.map(playerStats)); }
   catch (e) { if (e.notFound) throw new ApiError('One of these usernames does not exist on Chess.com'); statsErr = e; }
+  const names = await Promise.all(players.map(async p => (await playerName(p)) || p));
   const rd = {}, used = {}, scale = { 0: 0, 2: 2 }[q.rd] ?? 1;
   for (const p of ['blitz', 'bullet']) {
     rd[p] = [0, 1].map(j => (stats && stats[j][p].rd) || DEFAULT_RD);
@@ -358,7 +363,7 @@ async function build(q) {
   const problem = worst ? { ...worst[1].err.problem, what: worst[0].includes('/games/') ? 'games' : 'ratings', since: worst[1].ok } : null;
   const { rows, ...state } = st;
   return {
-    players, format: fmt, state, prediction, history, what_if: whatIf, ratings, rd, api_games: apiGames, manual: codes,
+    players, names, format: fmt, state, prediction, history, what_if: whatIf, ratings, rd, api_games: apiGames, manual: codes,
     segments: SEGS.map(s => ({ name: s, minutes: minutes[s] })), last_end: last ? last.end : null, now: now(),
     api_delay: delay, problem,
     games: games.map((g, i) => ({ ...rows[i], white: g.white, url: g.url, manual: !!g.manual, minutes: (g.end - g.start) / 60 })),
