@@ -1,5 +1,5 @@
 /* SCC live odds: match logic and simulator. Runs as a Web Worker so the page stays
-   responsive. Same model as scc_predict.py / scc_live.py; keep the numbers in step. */
+   responsive. */
 'use strict';
 
 // ---------- match format and model settings ----------
@@ -19,7 +19,12 @@ const FORMATS = {
 const WHITE_ADV = 25, TB_GAMES = 4, TB_TARGET = 2.5;
 
 const SIMS = 40000, POLL = 15, BREAK_GAP = 90, MATCH_GAP = 45 * 60, QUIET_END = 20 * 60;
-const RATING_K = 16, DEFAULT_RD = 35, LOOKBACK_MONTHS = 12, H2H_PRIOR = 8;
+const RATING_K = 16, DEFAULT_RD = 35, LOOKBACK_MONTHS = 12;
+/* Strength model, fitted to 77 SCC-format matches (2024-2026) using only what was known at kickoff.
+   GAP: share of a rating gap that shows up over the board. H2H_K: games of "even" evidence the
+   head-to-head is weighed against. POOL_K: the same for a player with few blitz or bullet games.
+   SPREAD, RHO: uncertainty (Elo) of the blitz and bullet edges, and how far they move together. */
+const HISTORY_DAYS = 180, GAP = 0.65, H2H_K = 50, POOL_K = 20, SPREAD = 60, RHO = 0.5;
 const API = 'https://api.chess.com/pub/player/';
 
 let now = () => Date.now() / 1000;
@@ -44,19 +49,18 @@ function rng(seed) {                       // mulberry32 + Box-Muller
   return { u, normal };
 }
 
-/* st: {score, tb, tb_games, segment, minutes_left, next_white}; ratings/rds: {blitz:[a,b], bullet:[a,b]} */
-function simulate(minutes, st, ratings, rds, bias, n = SIMS, seed = 42) {
+/* st: {score, tb, tb_games, segment, minutes_left, next_white}; edge: see edgeAt() */
+function simulate(minutes, st, edge, n = SIMS, seed = 42) {
   const { u, normal } = rng(seed);
   const start = SEGS.indexOf(st.segment);          // -1 = tiebreak
   const reg = [0, 0], tb = [0, 0], arm = [0, 0], lines = new Map();
   let ties = 0, games = 0, s1 = 0, s2 = 0;
   const pw = new Float64Array(6), pd = new Float64Array(6);
 
+  const [[v1, cov], [, v2]] = edge.cov, l1 = Math.sqrt(v1), l21 = l1 ? cov / l1 : 0, l2 = Math.sqrt(Math.max(0, v2 - l21 * l21));
   for (let i = 0; i < n; i++) {
-    // True strengths for this simulated match (Glicko rating +- RD, plus any head-to-head edge).
-    const d = {};
-    for (const p of ['blitz', 'bullet'])
-      d[p] = ratings[p][0] + rds[p][0] * normal() - ratings[p][1] - rds[p][1] * normal() + bias;
+    // Player 1's true edge in this simulated match; blitz and bullet are correlated.
+    const z = normal(), d = { blitz: edge.mean[0] + l1 * z, bullet: edge.mean[1] + l21 * z + l2 * normal() };
     for (let k = 0; k < 3; k++) for (let c = 0; c < 2; c++) {      // c=0: player 1 is White
       const diff = d[POOL[SEGS[k]]], e = expected((c ? -diff : diff) + WHITE_ADV);
       const dr = GAME[SEGS[k]].draw * 4 * e * (1 - e);
@@ -221,32 +225,43 @@ async function findMatch(p1, p2, date) {
   return [p1, p2, match];
 }
 
-/* Past SCC matches between these two players, excluding the one currently being tracked (identified
-   by its first game's start time), for a small head-to-head nudge to the rating-based prediction. */
-async function headToHead(p1, p2, excludeStart) {
-  const d = new Date(now() * 1000); let y = d.getUTCFullYear(), m = d.getUTCMonth() + 1;
-  const months = []; for (let i = 0; i < LOOKBACK_MONTHS; i++) { months.push([y, m]); [y, m] = before(y, m); }
-  const byMonth = await Promise.all(months.map(([yy, mm]) => monthGames(p1, yy, mm).catch(() => [])));
-  const opp = low(p2), games = byMonth.flat().filter(g => low(g.white) === opp || low(g.black) === opp)
-    .sort((a, b) => a.start - b.start);
-  let wins1 = 0, wins2 = 0;
-  for (const gs of splitMatches(games)) {
-    if (gs[0].start === excludeStart) continue;
-    const st = deriveState(gs, p1, FORMATS[detectFormat(gs)]);
-    if (st.winner === null) continue;
-    if (st.winner === 0) wins1++; else wins2++;
+/* Both players' rated blitz and bullet games in the months before kickoff: average rating and number
+   of games per pool, and the games they played each other (points, and what ratings predicted). */
+const histories = new Map(), oldMonths = new Set();
+async function history(players, kickoff) {
+  const key = low(players.join('|')) + '|' + (kickoff || Math.floor(now() / 3600));   // not started: refresh hourly
+  if (histories.has(key)) return histories.get(key);
+  const until = kickoff || now(), from = until - HISTORY_DAYS * 86400, months = [];
+  const first = new Date(from * 1000), d = new Date(until * 1000);
+  for (let y = d.getUTCFullYear(), m = d.getUTCMonth() + 1; y * 12 + m >= first.getUTCFullYear() * 12 + first.getUTCMonth() + 1; [y, m] = before(y, m)) months.push([y, m]);
+  let complete = true;
+  const out = { avg: { blitz: [null, null], bullet: [null, null] }, n: { blitz: [0, 0], bullet: [0, 0] }, h2h: { points: [0, 0], expected: 0 } };
+  await Promise.all(players.map(async (user, j) => {
+    const me = low(user), sum = { blitz: 0, bullet: 0 };
+    for (const [y, m] of months) {                 // one at a time: Chess.com limits parallel requests
+      const path = `${me}/games/${y}/${String(m).padStart(2, '0')}`;
+      if (y !== months[0][0] || m !== months[0][1]) oldMonths.add(path);
+      let raw;
+      try { raw = await get(path, 3600); } catch (e) { if (!e.notFound) complete = false; continue; }
+      for (const g of raw.games || []) {
+        const pool = g.time_class;
+        if (!g.rated || g.rules !== 'chess' || !(pool in sum) || g.end_time >= until || g.end_time < from) continue;
+        const isW = low(g.white.username) === me, mine = isW ? g.white : g.black, other = isW ? g.black : g.white;
+        sum[pool] += mine.rating; out.n[pool][j]++;
+        if (j === 0 && low(other.username) === low(players[1])) {
+          const pts = mine.result === 'win' ? 1 : other.result === 'win' ? 0 : 0.5;
+          out.h2h.points[0] += pts; out.h2h.points[1] += 1 - pts;
+          out.h2h.expected += expected(mine.rating - other.rating + (isW ? WHITE_ADV : -WHITE_ADV));
+        }
+      }
+    }
+    for (const p in sum) if (out.n[p][j]) out.avg[p][j] = sum[p] / out.n[p][j];
+  }));
+  if (complete) {                                  // otherwise a later poll retries what is missing
+    histories.set(key, out);
+    for (const path of oldMonths) cache.delete(path);   // months of games are large; keep the summary only
   }
-  return [wins1, wins2];
-}
-
-/* Elo-equivalent edge implied by a small head-to-head record, shrunk toward even (as if H2H_PRIOR
-   wins apiece were already on the board) so a match or two barely moves the prediction and it takes
-   a lopsided, repeated record to meaningfully override the rating-based estimate. */
-function h2hDiff(wins1, wins2) {
-  const n = wins1 + wins2;
-  if (!n) return 0;
-  const rate = (wins1 + H2H_PRIOR) / (n + 2 * H2H_PRIOR);
-  return -400 * Math.log10(1 / rate - 1);
+  return out;
 }
 
 // ---------- match state from the list of finished games ----------
@@ -323,11 +338,40 @@ function ratingsAt(k, games, players, stats) {
   return out;
 }
 
+/* Player 1's edge at kickoff, in Elo: {mean: [blitz, bullet], cov}. Long-run average ratings beat the
+   latest snapshot, and gaps between top players overstate the difference, so they are shrunk. */
+function kickoffEdge(avg, n, h2h, spread = SPREAD) {
+  const gap = ['blitz', 'bullet'].map(p => avg[p][0] - avg[p][1]);
+  const trust = ['blitz', 'bullet'].map(p => { const k = Math.min(...n[p]); return k / (k + POOL_K); });
+  const games = h2h.points[0] + h2h.points[1];
+  const direct = 4 * 400 / Math.LN10 * (h2h.points[0] - h2h.expected) / (games + H2H_K);
+  const mean = [0, 1].map(i => {                   // a thin pool leans on the other one
+    const lean = (1 - trust[i]) * trust[1 - i];
+    return GAP * (gap[i] * (1 - lean) + gap[1 - i] * lean) + direct;
+  });
+  const v = spread * spread;
+  return { mean, cov: [[v, RHO * v], [RHO * v, v]] };
+}
+
+/* The edge after the games of this match (Bayesian update; each game also informs the other pool). */
+function edgeAt(start, games, p1) {
+  let { mean, cov } = start;
+  for (const g of games) {
+    const i = POOL[g.seg] === 'blitz' ? 0 : 1, isW = low(g.white) === low(p1);
+    const e = expected(mean[i] + (isW ? WHITE_ADV : -WHITE_ADV)), pts = isW ? g.white_pts : 1 - g.white_pts;
+    const slope = Math.LN10 / 400 * e * (1 - e), noise = e * (1 - e) * (1 - GAME[g.seg].draw);
+    const k = cov.map(r => r[i] * slope / (slope * slope * cov[i][i] + noise)), row = cov[i];
+    mean = mean.map((x, a) => x + k[a] * (pts - e));
+    cov = cov.map((r, a) => r.map((x, b) => x - k[a] * slope * row[b]));
+  }
+  return { mean, cov };
+}
+
 const memo = new Map();
-function predict(minutes, st, ratings, rds, bias) {
+function predict(minutes, st, edge) {
   if (st.winner !== null) return { p_win: [1 - st.winner, st.winner], done: true };
-  const key = JSON.stringify([minutes, st.score, st.tb, st.tb_games, st.segment, st.minutes_left.toFixed(3), st.next_white, ratings, rds, bias]);
-  if (!memo.has(key)) { if (memo.size > 3000) memo.clear(); memo.set(key, simulate(minutes, st, ratings, rds, bias)); }
+  const key = JSON.stringify([minutes, st.score, st.tb, st.tb_games, st.segment, st.minutes_left.toFixed(3), st.next_white, edge]);
+  if (!memo.has(key)) { if (memo.size > 3000) memo.clear(); memo.set(key, simulate(minutes, st, edge)); }
   return memo.get(key);
 }
 
@@ -368,15 +412,14 @@ async function build(q) {
 
   const statsP = Promise.all(players.map(playerStats));
   const namesP = Promise.all(players.map(async p => (await playerName(p)) || p));
-  const h2hP = headToHead(p1, p2, games.length ? games[0].start : null);
+  const pastP = history(players, apiGames ? games[0].start : null);
   let stats = null, statsErr = null;
   try { stats = await statsP; }
   catch (e) { if (e.notFound) throw new ApiError('One of these usernames does not exist on Chess.com'); statsErr = e; }
-  const names = await namesP, h2h = await h2hP, bias = h2hDiff(h2h[0], h2h[1]);
-  const rd = {}, used = {}, scale = { 0: 0, 2: 2 }[q.rd] ?? 1;
+  const names = await namesP, past = await pastP;
+  const rd = {}, scale = { 0: 0, 2: 2 }[q.rd] ?? 1;
   for (const p of ['blitz', 'bullet']) {
     rd[p] = [0, 1].map(j => (stats && stats[j][p].rd) || DEFAULT_RD);
-    used[p] = rd[p].map(x => x * scale);
   }
   const ratingsFor = k => {
     const r = ratingsAt(k, games, players, stats);
@@ -387,22 +430,28 @@ async function build(q) {
     return r;
   };
 
-  const history = games.map((_, k) => predict(minutes, deriveState(games.slice(0, k), p1, minutes), ratingsFor(k), used, bias).p_win[0]);
+  // Ratings typed under Settings win; without recent games in a pool, use the rating at kickoff.
+  const atStart = ratingsFor(0), avg = {};
+  for (const p in atStart) avg[p] = [0, 1].map(j => +q[p + (j + 1)] || past.avg[p][j] || atStart[p][j]);
+  const start = kickoffEdge(avg, past.n, past.h2h, SPREAD * scale);
+  const predictAfter = gs => predict(minutes, deriveState(gs, p1, minutes), edgeAt(start, gs, p1));
+
+  const curve = games.map((_, k) => predictAfter(games.slice(0, k)).p_win[0]);
   const st = deriveState(games, p1, minutes), ratings = ratingsFor(games.length), last = games[games.length - 1];
   // Seconds may remain on the 1+1 clock without another game being started.
   if (last && st.winner === null && st.segment === '1+1' && st.score[0] !== st.score[1] && now() - last.end > QUIET_END)
     Object.assign(st, { winner: st.score[1] > st.score[0] ? 1 : 0, status: 'finished', minutes_left: 0 });
-  const prediction = predict(minutes, st, ratings, used, bias);
-  history.push(prediction.p_win[0]);
+  const prediction = predict(minutes, st, edgeAt(start, games, p1));
+  curve.push(prediction.p_win[0]);
   const whatIf = st.winner !== null ? [] : [['win1', 1], ['draw', 0.5], ['win2', 0]].map(([label, pts]) => ({
-    label, p1: predict(minutes, deriveState([...games, nextGame(games, st, players, pts)], p1, minutes), ratings, used, bias).p_win[0] }));
+    label, p1: predictAfter([...games, nextGame(games, st, players, pts)]).p_win[0] }));
   // Chess.com trouble: say which data is affected and since when.
-  const failing = [...cache].filter(([k, c]) => c.err && c.err.problem && players.some(u => k.startsWith(low(u) + '/')));
+  const failing = [...cache].filter(([k, c]) => c.err && c.err.problem && !oldMonths.has(k) && players.some(u => k.startsWith(low(u) + '/')));
   const worst = failing.find(([k]) => k.includes('/games/')) || failing[0];
   const problem = worst ? { ...worst[1].err.problem, what: worst[0].includes('/games/') ? 'games' : 'ratings', since: worst[1].ok } : null;
   const { rows, ...state } = st;
   return {
-    players, names, h2h, format: fmt, state, prediction, history, what_if: whatIf, ratings, rd, api_games: apiGames, manual: codes,
+    players, names, h2h: past.h2h.points, avg, format: fmt, state, prediction, history: curve, what_if: whatIf, ratings, rd, api_games: apiGames, manual: codes,
     segments: SEGS.map(s => ({ name: s, minutes: minutes[s] })), last_end: last ? last.end : null, now: now(),
     api_delay: delay, problem,
     games: games.map((g, i) => ({ ...rows[i], white: g.white, url: g.url, manual: !!g.manual, minutes: (g.end - g.start) / 60 })),
