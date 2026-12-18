@@ -154,6 +154,7 @@ function tile(a,b,c){const t=mk('div',null,'tile');t.append(mk('span',a),mk('str
 function tiles(){
   const s=D.state,p=D.prediction,T=$('#tiles');T.replaceChildren();const[a,b]=clock();
   T.append(tile('Time left',a,b));
+  if(D.h2h[0]+D.h2h[1])T.append(tile('Head-to-head',D.h2h[0]+' – '+D.h2h[1],'past SCC matches'));
   if(!p.done){const e=p.exp_score;
     T.append(tile('Expected final score',e[0].toFixed(1)+' – '+e[1].toFixed(1),'before any tiebreak'));
     if(s.segment!=='tiebreak')T.append(tile('Chance of a tiebreak',pct(p.p_tie),''));
