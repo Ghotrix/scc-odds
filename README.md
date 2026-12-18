@@ -22,5 +22,5 @@ Opening `index.html` by double-clicking does not work (browsers block workers th
 
 - Only finished games are visible, so results arrive with Chess.com's delay and the running game is estimated.
 - Model settings (game lengths, draw rates, segment lengths) are at the top of `engine.js`.
-- Past SCC matches between the exact two players (up to a year back) nudge the prediction a little; one or two past matches barely move it, more do.
+- Strength comes from six-month average ratings (gaps shrunk by about a third), the players' games against each other, and the results so far in the match. The settings were fitted to 77 past matches.
 - Not affiliated with Chess.com.

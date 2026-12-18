@@ -53,7 +53,7 @@ main,#out{grid-template-columns:minmax(0,1fr)}
 </form>
 <details id="set"><summary>Settings</summary><div class="row">
   <label>Segment lengths<select name="format"><option value="">Auto</option><option value="75">75 / 50 / 25 min</option><option value="90">90 / 60 / 30 min (finals)</option></select></label>
-  <label>Rating uncertainty (RD)<select name="rd"><option value="">Chess.com RD</option><option value="2">Double RD</option><option value="0">Ignore RD</option></select></label>
+  <label>Strength uncertainty<select name="rd"><option value="">Normal</option><option value="2">Double</option><option value="0">None</option></select></label>
   <label>P1 blitz rating<input class="num" name="blitz1" type="number" placeholder="auto"></label>
   <label>P2 blitz rating<input class="num" name="blitz2" type="number" placeholder="auto"></label>
   <label>P1 bullet rating<input class="num" name="bullet1" type="number" placeholder="auto"></label>
@@ -82,7 +82,7 @@ main,#out{grid-template-columns:minmax(0,1fr)}
   </section>
   <section class="card"><h2>Games</h2><div class="scroll"><table><thead><tr><th>#</th><th>Segment</th><th>White</th><th>Result</th><th>Score</th><th>Minutes</th><th id="thw"></th></tr></thead><tbody id="games"></tbody></table></div></section>
 </div>
-<p class="msg">A fan-made estimate, not affiliated with Chess.com. Win chances come from simulating the rest of the match with both players' current ratings. Game data: Chess.com public API.</p>
+<p class="msg">A fan-made estimate, not affiliated with Chess.com. Win chances come from simulating the rest of the match using both players' average ratings over six months, their games against each other, and how this match is going. Game data: Chess.com public API.</p>
 <div id="tip"></div>
 </main>
 <script>
@@ -154,7 +154,7 @@ function tile(a,b,c){const t=mk('div',null,'tile');t.append(mk('span',a),mk('str
 function tiles(){
   const s=D.state,p=D.prediction,T=$('#tiles');T.replaceChildren();const[a,b]=clock();
   T.append(tile('Time left',a,b));
-  if(D.h2h[0]+D.h2h[1])T.append(tile('Head-to-head',D.h2h[0]+' – '+D.h2h[1],'past SCC matches'));
+  if(D.h2h[0]+D.h2h[1])T.append(tile('Head-to-head',n(D.h2h[0])+' – '+n(D.h2h[1]),'blitz and bullet games, 6 months'));
   if(!p.done){const e=p.exp_score;
     T.append(tile('Expected final score',e[0].toFixed(1)+' – '+e[1].toFixed(1),'before any tiebreak'));
     if(s.segment!=='tiebreak')T.append(tile('Chance of a tiebreak',pct(p.p_tie),''));
@@ -170,7 +170,7 @@ function render(){
   $('#n1').prepend(Object.assign(mk('span',null,'dot'),{style:'background:var(--p1);margin-left:0'}));
   $('#n2').append(Object.assign(mk('span',null,'dot'),{style:'background:var(--p2);margin-right:0'}));
   $('#w1').textContent=pct(w[0]);$('#w2').textContent=pct(w[1]);
-  [0,1].forEach(j=>$('#r'+(j+1)).textContent=`blitz ${Math.round(D.ratings.blitz[j])} ±${D.rd.blitz[j]} · bullet ${Math.round(D.ratings.bullet[j])} ±${D.rd.bullet[j]}`);
+  [0,1].forEach(j=>$('#r'+(j+1)).textContent=`blitz ${Math.round(D.ratings.blitz[j])} ±${D.rd.blitz[j]} · bullet ${Math.round(D.ratings.bullet[j])} ±${D.rd.bullet[j]} · 6-month average ${Math.round(D.avg.blitz[j])} / ${Math.round(D.avg.bullet[j])}`);
   $('#score').textContent=n(s.score[0])+' – '+n(s.score[1]);
   $('#state').textContent=s.status==='finished'?N[s.winner]+(s.tb_games?' won on tiebreak':' won'):s.status==='pre'?'No finished games yet · updates after game 1':'Live · '+s.segment+' · segments '+D.segments.map(x=>x.minutes).join('/');
   if(D.games.length&&D.now-D.last_end>43200)$('#state').textContent+=' · played '+new Date(D.last_end*1000).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
