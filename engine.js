@@ -6,12 +6,15 @@
 const SEGS = ['5+1', '3+1', '1+1'];
 const POOL = { '5+1': 'blitz', '3+1': 'blitz', '1+1': 'bullet' };
 const TC = { '300+1': '5+1', '180+1': '3+1', '60+1': '1+1' };
-// Minutes per game (mean, spread, minimum) fitted to 2026 SCC matches; draw = base draw rate.
+// Minutes per game (mean, spread, minimum) fitted to 43 SCC matches, 2024-2026; draw = base draw rate.
 const GAME = {
-  '5+1': { mean: 11.15, std: 2.6, min: 4.0, draw: 0.36 },
-  '3+1': { mean: 7.35, std: 1.3, min: 2.5, draw: 0.28 },
-  '1+1': { mean: 3.85, std: 1.0, min: 1.4, draw: 0.26 },
+  '5+1': { mean: 10.76, std: 2.07, min: 3.0, draw: 0.36 },
+  '3+1': { mean: 6.98, std: 1.54, min: 2.0, draw: 0.28 },
+  '1+1': { mean: 3.43, std: 1.13, min: 1.0, draw: 0.26 },
 };
+// Some matches are quick or slow throughout: spread of a match's own pace around those means. The 2026-27
+// season runs about 5% slow over its first 10 matches; half of that is assumed to last. Revisit each season.
+const PACE_SPREAD = 0.06, SEASON_PACE = 1.03;
 const FORMATS = {
   75: { '5+1': 75, '3+1': 50, '1+1': 25 },
   90: { '5+1': 90, '3+1': 60, '1+1': 30 },
@@ -20,7 +23,8 @@ const WHITE_ADV = 25, TB_GAMES = 4, TB_TARGET = 2.5;
 
 const SIMS = 40000, POLL = 15, BREAK_GAP = 90, MATCH_GAP = 45 * 60, QUIET_END = 20 * 60;
 const RATING_K = 16, DEFAULT_RD = 35, LOOKBACK_MONTHS = 12;
-/* Strength model, fitted to 77 SCC-format matches (2024-2026) using only what was known at kickoff.
+/* Strength model, fitted to 77 matches with 5+1, 3+1 and 1+1 segments (2024-2026; about half SCC, where
+   refitting gives nearly the same values) using only what was known at kickoff.
    GAP: share of a rating gap that shows up over the board. H2H_K: games of "even" evidence the
    head-to-head is weighed against. POOL_K: the same for a player with few blitz or bullet games.
    SPREAD, RHO: uncertainty (Elo) of the blitz and bullet edges, and how far they move together. */
@@ -49,8 +53,8 @@ function rng(seed) {                       // mulberry32 + Box-Muller
   return { u, normal };
 }
 
-/* st: {score, tb, tb_games, segment, minutes_left, next_white}; edge: see edgeAt() */
-function simulate(minutes, st, edge, n = SIMS, seed = 42) {
+/* st: {score, tb, tb_games, segment, minutes_left, next_white}; edge: see edgeAt(); pace: see paceAt() */
+function simulate(minutes, st, edge, pace, n = SIMS, seed = 42) {
   const { u, normal } = rng(seed);
   const start = SEGS.indexOf(st.segment);          // -1 = tiebreak
   const reg = [0, 0], tb = [0, 0], arm = [0, 0], lines = new Map();
@@ -66,6 +70,7 @@ function simulate(minutes, st, edge, n = SIMS, seed = 42) {
       const dr = GAME[SEGS[k]].draw * 4 * e * (1 - e);
       pw[2 * k + c] = e - dr / 2; pd[2 * k + c] = dr;
     }
+    const speed = pace.mean + pace.sd * normal();
     let a = st.score[0], b = st.score[1], white = st.next_white;
     const play = k => {                            // points for player 1
       const x = u(), j = 2 * k + white;
@@ -79,7 +84,7 @@ function simulate(minutes, st, edge, n = SIMS, seed = 42) {
       let clock = k === start ? st.minutes_left : minutes[SEGS[k]];
       while (clock > 0) {
         const p = play(k); a += p; b += 1 - p;
-        clock -= Math.max(g.min, g.mean + g.std * normal());
+        clock -= Math.max(g.min, g.mean * speed + g.std * normal());
       }
     }
     s1 += a; s2 += b;
@@ -367,11 +372,22 @@ function edgeAt(start, games, p1) {
   return { mean, cov };
 }
 
+/* This match's pace (1 = usual game lengths) after its finished games; typed results have no real length. */
+function paceAt(games) {
+  let weight = 1 / PACE_SPREAD ** 2, sum = weight * SEASON_PACE;
+  for (const g of games) {
+    if (g.wr === undefined) continue;
+    const { mean, std } = GAME[g.seg], w = (mean / std) ** 2;
+    weight += w; sum += w * ((g.end - g.start) / 60 + 0.05) / mean;   // 3 s between games
+  }
+  return { mean: sum / weight, sd: Math.sqrt(1 / weight) };
+}
+
 const memo = new Map();
-function predict(minutes, st, edge) {
+function predict(minutes, st, edge, pace) {
   if (st.winner !== null) return { p_win: [1 - st.winner, st.winner], done: true };
-  const key = JSON.stringify([minutes, st.score, st.tb, st.tb_games, st.segment, st.minutes_left.toFixed(3), st.next_white, edge]);
-  if (!memo.has(key)) { if (memo.size > 3000) memo.clear(); memo.set(key, simulate(minutes, st, edge)); }
+  const key = JSON.stringify([minutes, st.score, st.tb, st.tb_games, st.segment, st.minutes_left.toFixed(3), st.next_white, edge, pace]);
+  if (!memo.has(key)) { if (memo.size > 3000) memo.clear(); memo.set(key, simulate(minutes, st, edge, pace)); }
   return memo.get(key);
 }
 
@@ -434,14 +450,14 @@ async function build(q) {
   const atStart = ratingsFor(0), avg = {};
   for (const p in atStart) avg[p] = [0, 1].map(j => +q[p + (j + 1)] || past.avg[p][j] || atStart[p][j]);
   const start = kickoffEdge(avg, past.n, past.h2h, SPREAD * scale);
-  const predictAfter = gs => predict(minutes, deriveState(gs, p1, minutes), edgeAt(start, gs, p1));
+  const predictAfter = gs => predict(minutes, deriveState(gs, p1, minutes), edgeAt(start, gs, p1), paceAt(gs));
 
   const curve = games.map((_, k) => predictAfter(games.slice(0, k)).p_win[0]);
   const st = deriveState(games, p1, minutes), ratings = ratingsFor(games.length), last = games[games.length - 1];
   // Seconds may remain on the 1+1 clock without another game being started.
   if (last && st.winner === null && st.segment === '1+1' && st.score[0] !== st.score[1] && now() - last.end > QUIET_END)
     Object.assign(st, { winner: st.score[1] > st.score[0] ? 1 : 0, status: 'finished', minutes_left: 0 });
-  const prediction = predict(minutes, st, edgeAt(start, games, p1));
+  const prediction = predict(minutes, st, edgeAt(start, games, p1), paceAt(games));
   curve.push(prediction.p_win[0]);
   const whatIf = st.winner !== null ? [] : [['win1', 1], ['draw', 0.5], ['win2', 0]].map(([label, pts]) => ({
     label, p1: predictAfter([...games, nextGame(games, st, players, pts)]).p_win[0] }));
