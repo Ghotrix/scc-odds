@@ -125,8 +125,7 @@ function trouble(p){
     unclear:['Chess.com is not responding','If other websites open normally for you, the problem is on Chess.com\'s side. If they don\'t, check your internet connection.'],
     offline:['You seem to be offline','Chess.com can\'t be reached because there is no internet connection. Check your Wi-Fi or mobile data.']};
   const[head,why]=T[p.kind]||T.unclear,t=p.since?new Date(p.since*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'';
-  const what=!D?'':p.what==='ratings'?'New results still arrive, but the ratings may be slightly out of date.'
-    :'The score and win chances below are the last ones we received'+(t?', at '+t:'')+', and may be out of date.'+(D.what_if.length?' You can enter new results yourself under “'+$('#nh').textContent+'”.':'');
+  const what=!D?'':'The score and win chances below are the last ones we received'+(t?', at '+t:'')+', and may be out of date.'+(D.what_if.length?' You can enter new results yourself under “'+$('#nh').textContent+'”.':'');
   const retry=p.kind==='limited'?'This page tries again by itself every few minutes.':'This page keeps trying by itself, about once a minute.';
   const key=[head,what,p.code].join();if(N.dataset.t===key)return;           // don't re-announce the same notice
   N.dataset.t=key;N.hidden=false;
@@ -267,7 +266,7 @@ function shareCard(){
   T.forEach(([h,v,e],i)=>{const step=full/Math.max(T.length,3),x=M+step*i,max=step-20;
     text(h,x,388,25,{color:ink2,max});text(v,x,438,42,{weight:600,max});text(e,x,474,23,{color:ink2,max})});
   box(M,532,full,2,0,col('grid'));
-  const late=D.problem&&D.problem.what==='games'&&D.problem.since,at=new Date((s.status==='finished'?D.last_end:late||D.now)*1000);
+  const late=D.problem&&D.problem.since,at=new Date((s.status==='finished'?D.last_end:late||D.now)*1000);
   text('SCC live odds · '+location.host.replace(/^www\./,'')+location.pathname.replace(/(index\.html)?$/,'').replace(/\/$/,''),M,582,25,{color:ink2,max:640});
   text((s.status==='finished'?'Played ':'As of ')+at.toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',...(s.status==='finished'?{}:{hour:'2-digit',minute:'2-digit',timeZoneName:'short'})}),W-M,582,25,{color:ink2,align:'right',max:420});
   return new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error('no picture')),'image/png'));

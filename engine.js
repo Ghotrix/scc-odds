@@ -139,7 +139,9 @@ async function get(path, maxAge = POLL) {
       cache.set(path, { at: now(), ok: now(), data, err: null });
       return data;
     }
-    if (r.status === 404) { err = new ApiError('Player not found on Chess.com', true); wait = 0; }
+    // Chess.com also answers 404 when it fails internally; only the message tells that from a missing player.
+    const missing = r.status === 404 && !/internal error/i.test(await r.text());
+    if (missing) { err = new ApiError('Player not found on Chess.com', true); wait = 0; }
     else {
       const limited = r.status === 429 || r.status === 403;
       err = trouble(limited ? 'limited' : 'server', r.status);
@@ -230,8 +232,8 @@ async function findMatch(p1, p2, date) {
   return [p1, p2, match];
 }
 
-/* Both players' rated blitz and bullet games in the months before kickoff: average rating and number
-   of games per pool, and the games they played each other (points, and what ratings predicted). */
+/* Both players' rated blitz and bullet games in the months before kickoff: average and latest rating and
+   number of games per pool, and the games they played each other (points, and what ratings predicted). */
 const histories = new Map(), oldMonths = new Set();
 async function history(players, kickoff) {
   const key = low(players.join('|')) + '|' + (kickoff || Math.floor(now() / 3600));   // not started: refresh hourly
@@ -240,9 +242,9 @@ async function history(players, kickoff) {
   const first = new Date(from * 1000), d = new Date(until * 1000);
   for (let y = d.getUTCFullYear(), m = d.getUTCMonth() + 1; y * 12 + m >= first.getUTCFullYear() * 12 + first.getUTCMonth() + 1; [y, m] = before(y, m)) months.push([y, m]);
   let complete = true;
-  const out = { avg: { blitz: [null, null], bullet: [null, null] }, n: { blitz: [0, 0], bullet: [0, 0] }, h2h: { points: [0, 0], expected: 0 } };
+  const out = { avg: { blitz: [null, null], bullet: [null, null] }, last: { blitz: [null, null], bullet: [null, null] }, n: { blitz: [0, 0], bullet: [0, 0] }, h2h: { points: [0, 0], expected: 0 } };
   await Promise.all(players.map(async (user, j) => {
-    const me = low(user), sum = { blitz: 0, bullet: 0 };
+    const me = low(user), sum = { blitz: 0, bullet: 0 }, latest = { blitz: 0, bullet: 0 };
     for (const [y, m] of months) {                 // one at a time: Chess.com limits parallel requests
       const path = `${me}/games/${y}/${String(m).padStart(2, '0')}`;
       if (y !== months[0][0] || m !== months[0][1]) oldMonths.add(path);
@@ -253,6 +255,7 @@ async function history(players, kickoff) {
         if (!g.rated || g.rules !== 'chess' || !(pool in sum) || g.end_time >= until || g.end_time < from) continue;
         const isW = low(g.white.username) === me, mine = isW ? g.white : g.black, other = isW ? g.black : g.white;
         sum[pool] += mine.rating; out.n[pool][j]++;
+        if (g.end_time > latest[pool]) { latest[pool] = g.end_time; out.last[pool][j] = mine.rating; }
         if (j === 0 && low(other.username) === low(players[1])) {
           const pts = mine.result === 'win' ? 1 : other.result === 'win' ? 0 : 0.5;
           out.h2h.points[0] += pts; out.h2h.points[1] += 1 - pts;
@@ -337,7 +340,7 @@ function ratingsAt(k, games, players, stats) {
         const g = all[0][0], delta = RATING_K * (g.white_pts - expected(g.wr - g.br));
         return isW(g) ? g.wr - delta : g.br + delta;
       }
-      return stats ? stats[j][pool].rating : null;
+      return stats[j][pool].rating;
     });
   }
   return out;
@@ -426,16 +429,18 @@ async function build(q) {
     games.push(nextGame(games, s, players, { 1: 1, d: 0.5, 0: 0 }[c], { manual: true }));
   }
 
-  const statsP = Promise.all(players.map(playerStats));
+  let statsErr = null;
+  const statsP = Promise.all(players.map(u => playerStats(u).catch(e => { statsErr = e; return null; })));
   const namesP = Promise.all(players.map(async p => (await playerName(p)) || p));
   const pastP = history(players, apiGames ? games[0].start : null);
-  let stats = null, statsErr = null;
-  try { stats = await statsP; }
-  catch (e) { if (e.notFound) throw new ApiError('One of these usernames does not exist on Chess.com'); statsErr = e; }
-  const names = await namesP, past = await pastP;
+  const current = await statsP, names = await namesP, past = await pastP;
+  if (statsErr && statsErr.notFound) throw new ApiError('One of these usernames does not exist on Chess.com');
+  // Without a player's current ratings, the ones after their latest games do just as well.
+  const stats = current.map((s, j) => Object.fromEntries(['blitz', 'bullet'].map(p =>
+    [p, { rating: (s && s[p].rating) || past.last[p][j], rd: s && s[p].rd }])));
   const rd = {}, scale = { 0: 0, 2: 2 }[q.rd] ?? 1;
   for (const p of ['blitz', 'bullet']) {
-    rd[p] = [0, 1].map(j => (stats && stats[j][p].rd) || DEFAULT_RD);
+    rd[p] = [0, 1].map(j => stats[j][p].rd || DEFAULT_RD);
   }
   const ratingsFor = k => {
     const r = ratingsAt(k, games, players, stats);
@@ -461,10 +466,9 @@ async function build(q) {
   curve.push(prediction.p_win[0]);
   const whatIf = st.winner !== null ? [] : [['win1', 1], ['draw', 0.5], ['win2', 0]].map(([label, pts]) => ({
     label, p1: predictAfter([...games, nextGame(games, st, players, pts)]).p_win[0] }));
-  // Chess.com trouble: say which data is affected and since when.
-  const failing = [...cache].filter(([k, c]) => c.err && c.err.problem && !oldMonths.has(k) && players.some(u => k.startsWith(low(u) + '/')));
-  const worst = failing.find(([k]) => k.includes('/games/')) || failing[0];
-  const problem = worst ? { ...worst[1].err.problem, what: worst[0].includes('/games/') ? 'games' : 'ratings', since: worst[1].ok } : null;
+  // Chess.com trouble: only missing games matter here, as ratings can come from the games too.
+  const failing = [...cache].find(([k, c]) => c.err && c.err.problem && !oldMonths.has(k) && players.some(u => k.startsWith(low(u) + '/games/')));
+  const problem = failing ? { ...failing[1].err.problem, since: failing[1].ok } : null;
   const { rows, ...state } = st;
   return {
     players, names, h2h: past.h2h.points, avg, format: fmt, state, prediction, history: curve, what_if: whatIf, ratings, rd, api_games: apiGames, manual: codes,
