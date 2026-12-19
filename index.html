@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SCC live odds</title>
 <meta name="description" content="Live win chances for Speed Chess Championship matches, from finished games on Chess.com.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SCC live odds">
+<meta property="og:title" content="Speed Chess Championship: live win chances">
+<meta property="og:description" content="Open for the current score, win chances and likely final result.">
+<meta property="og:image" content="https://ghotrix.github.io/scc-odds/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <style>
 :root{color-scheme:light;--page:#f9f9f9;--card:#fff;--ink:#191919;--ink2:#666;--grid:#e7e7e7;--axis:#c2c2c2;--ring:rgba(11,11,11,.1);--p1:#257de0;--p2:#f47230;--tie:#c2c2c2}
 @media (prefers-color-scheme:dark){:root{color-scheme:dark;--page:#0b0b0b;--card:#191919;--ink:#efefef;--ink2:#9c9c9c;--grid:#303030;--axis:#474747;--ring:rgba(255,255,255,.1);--p1:#338ced;--p2:#e76624;--tie:#474747}}
@@ -39,6 +47,7 @@ a{color:inherit}.msg{color:var(--ink2);font-size:13px}.warn{border-left:3px soli
 #trouble{background:var(--card);border:1px solid var(--ring);border-left:4px solid #fbb315;border-radius:12px;padding:14px 18px}#trouble strong{font-size:17px}#trouble p{margin:6px 0 0}
 #tip{position:fixed;pointer-events:none;background:var(--card);border:1px solid var(--axis);border-radius:8px;padding:6px 10px;font-size:13px;display:none;z-index:5}
 details summary{cursor:pointer;color:var(--ink2);font-size:13px}details .row{margin-top:10px}
+#sharebox{border:1px solid var(--axis);border-radius:12px;background:var(--card);color:var(--ink);padding:16px;width:min(640px,calc(100vw - 24px))}#sharebox::backdrop{background:rgba(0,0,0,.6)}#pic{display:block;width:100%;height:auto;border:1px solid var(--ring);border-radius:8px;margin-bottom:12px}#save{border:1px solid var(--axis);border-radius:8px;padding:7px 10px;text-decoration:none}#save:hover{border-color:var(--ink2)}#said{min-height:1.5em;margin:8px 0 0}.foot{justify-content:flex-end;margin-top:12px}
 [hidden]{display:none!important}
 main,#out{grid-template-columns:minmax(0,1fr)}
 @media(max-width:600px){.side b{font-size:15px}.side .dot{margin:0 4px}.board{grid-template-columns:repeat(2,minmax(0,1fr))}.board>:nth-child(2){grid-column:1/-1;order:-1}.card{padding:14px}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.h.w{grid-template-columns:minmax(0,118px) 1fr 96px;overflow-wrap:anywhere}form label{flex:1 1 140px}input{width:100%}.num{width:88px}}
@@ -70,6 +79,7 @@ main,#out{grid-template-columns:minmax(0,1fr)}
     </div>
     <div class="bar" id="bar" role="img"><i style="background:var(--p1)"></i><i style="background:var(--p2)"></i></div>
     <div class="tiles" id="tiles"></div>
+    <div class="row foot"><button type="button" id="share">Share</button></div>
   </section>
   <div class="two">
     <section class="card"><h2 id="ht"></h2><p class="sub">After each game; dashed line is an even match</p><div id="line"></div></section>
@@ -83,6 +93,11 @@ main,#out{grid-template-columns:minmax(0,1fr)}
   <section class="card"><h2>Games</h2><div class="scroll"><table><thead><tr><th>#</th><th>Segment</th><th>White</th><th>Result</th><th>Score</th><th>Minutes</th><th id="thw"></th></tr></thead><tbody id="games"></tbody></table></div></section>
 </div>
 <p class="msg">A fan-made estimate, not affiliated with Chess.com. Win chances come from simulating the rest of the match using both players' average ratings over six months, their games against each other, and how this match is going. Game data: Chess.com public API.</p>
+<dialog id="sharebox" aria-label="Share this match">
+  <img id="pic" alt="">
+  <div class="row"><button type="button" class="go" id="send">Share…</button><button type="button" id="copypic">Copy picture</button><button type="button" id="copytext">Copy text and link</button><a id="save" download="scc-odds.png">Save</a><form method="dialog" style="margin-left:auto"><button>Close</button></form></div>
+  <p class="msg" id="said" role="status"></p>
+</dialog>
 <div id="tip"></div>
 </main>
 <script>
@@ -210,6 +225,72 @@ function chart(){
   S.onpointerleave=()=>{T.style.display='none';c.setAttribute('visibility','hidden');d.setAttribute('visibility','hidden')};
   $('#line').replaceChildren(S);
 }
+/* Sharing. Messengers preview links without running this page, so the numbers travel as a picture. */
+function shareLink(){
+  const u=new URL(location.pathname,location.origin),day=t=>new Date(t*1000).toISOString().slice(0,10);
+  u.searchParams.set('p1',D.players[0]);u.searchParams.set('p2',D.players[1]);
+  // A finished match gets its date, so the link still opens it after the players meet again.
+  if(D.state.status==='finished'&&D.first_start&&day(D.first_start)===day(D.last_end))u.searchParams.set('date',day(D.last_end));
+  return u.href;
+}
+function shareState(){const s=D.state,N=D.names;
+  return s.status==='finished'?N[s.winner]+(s.tb_games?' won on tiebreak':' won'):s.status==='pre'?'Before the match':s.segment==='tiebreak'?'Live · tiebreak '+n(s.tb[0])+' – '+n(s.tb[1]):'Live · '+s.segment}
+function shareText(){const w=D.prediction.p_win,s=D.state,N=D.names,sc=n(s.score[0])+' – '+n(s.score[1]);
+  return s.status==='finished'?`${N[0]} ${sc} ${N[1]} · ${shareState()}`:`${N[0]} ${pct(w[0])} – ${pct(w[1])} ${N[1]} to win\nScore ${sc} · ${shareState()}`}
+function shareCard(){
+  const W=1200,H=630,M=60,c=document.createElement('canvas');c.width=W;c.height=H;
+  const g=c.getContext('2d'),css=getComputedStyle(document.documentElement),col=k=>css.getPropertyValue('--'+k).trim();
+  const{names:N,state:s,prediction:p}=D,w=p.p_win,ink=col('ink'),ink2=col('ink2');
+  const text=(t,x,y,size,{weight=400,color=ink,align='left',max=1e4,min=size*.6}={})=>{
+    const font=z=>g.font=`${weight} ${z}px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif`;
+    font(size);while(g.measureText(t).width>max&&size>min)font(--size);
+    if(g.measureText(t).width>max){while(t.length>1&&g.measureText(t+'…').width>max)t=t.slice(0,-1);t=t.trimEnd()+'…'}
+    g.fillStyle=color;g.textAlign=align;g.fillText(t,x,y)};
+  const box=(x,y,a,b,r,color)=>{g.fillStyle=color;g.beginPath();g.roundRect?g.roundRect(x,y,a,b,r):g.rect(x,y,a,b);g.fill()};
+  box(0,0,W,H,0,col('card'));
+  [0,1].forEach(j=>{const x=j?W-M:M,align=j?'right':'left',d=j?-1:1;
+    box(j?x-22:x,66,22,22,6,col('p'+(j+1)));
+    text(N[j],x+d*36,91,38,{weight:700,align,max:W/2-M-56});
+    text(pct(w[j]),x,188,78,{weight:600,align});
+    text(`blitz ${Math.round(D.ratings.blitz[j])} · bullet ${Math.round(D.ratings.bullet[j])}`,x,230,25,{color:ink2,align})});
+  text(n(s.score[0])+' – '+n(s.score[1]),W/2,186,88,{weight:600,align:'center',max:410});
+  text(shareState(),W/2,230,25,{color:ink2,align:'center',max:400});
+  const full=W-2*M,gap=w[0]>0&&w[1]>0?4:0,a=Math.round((full-gap)*w[0]);
+  if(a>0)box(M,268,a,52,8,col('p1'));if(full-gap-a>0)box(M+a+gap,268,full-gap-a,52,8,col('p2'));
+  const T=[];
+  if(!p.done){const[t,note]=clock();
+    if(s.status!=='pre')T.push(['Time left',t,s.segment==='tiebreak'?'':'in '+s.segment]);
+    T.push(['Expected final score',p.exp_score.map(x=>x.toFixed(1)).join(' – '),'before any tiebreak']);
+    if(s.segment!=='tiebreak')T.push(['Chance of a tiebreak',pct(p.p_tie),'']);
+    T.push(['Games still to play','≈ '+p.exp_games_left.toFixed(1),''])}
+  if(D.h2h[0]+D.h2h[1]&&T.length<4)T.push(['Head-to-head',n(D.h2h[0])+' – '+n(D.h2h[1]),'6 months before match']);
+  T.forEach(([h,v,e],i)=>{const step=full/Math.max(T.length,3),x=M+step*i,max=step-20;
+    text(h,x,388,25,{color:ink2,max});text(v,x,438,42,{weight:600,max});text(e,x,474,23,{color:ink2,max})});
+  box(M,532,full,2,0,col('grid'));
+  const late=D.problem&&D.problem.what==='games'&&D.problem.since,at=new Date((s.status==='finished'?D.last_end:late||D.now)*1000);
+  text('SCC live odds · '+location.host.replace(/^www\./,'')+location.pathname.replace(/(index\.html)?$/,'').replace(/\/$/,''),M,582,25,{color:ink2,max:640});
+  text((s.status==='finished'?'Played ':'As of ')+at.toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',...(s.status==='finished'?{}:{hour:'2-digit',minute:'2-digit',timeZoneName:'short'})}),W-M,582,25,{color:ink2,align:'right',max:420});
+  return new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error('no picture')),'image/png'));
+}
+let shot=null;
+$('#share').onclick=async()=>{
+  if(!D)return;
+  const say=t=>$('#said').textContent=t,text=shareText(),url=shareLink();
+  try{
+    const b=await shareCard(),f=new File([b],'scc-odds.png',{type:'image/png'});
+    if(shot)URL.revokeObjectURL(shot.src);
+    shot={b,f,text,url,src:URL.createObjectURL(b)};
+    $('#pic').src=shot.src;$('#pic').alt=text;$('#save').href=shot.src;
+    $('#send').hidden=!(navigator.canShare&&navigator.canShare({files:[f]}));
+    $('#copypic').hidden=!(navigator.clipboard&&window.ClipboardItem);
+    say('');if(!$('#sharebox').open)$('#sharebox').showModal();
+  }catch(e){$('#msg').textContent='The picture could not be made. Reload the page to try again.'}
+};
+const said=t=>$('#said').textContent=t;
+$('#send').onclick=async()=>{try{await navigator.share({files:[shot.f],text:shot.text+'\n'+shot.url})}catch(e){if(e.name!=='AbortError')said('Sharing did not work here. Save the picture instead.')}};
+$('#copypic').onclick=async()=>{try{await navigator.clipboard.write([new ClipboardItem({'image/png':shot.b})]);said('Picture copied. Paste it into a chat.')}catch(e){said('Copying did not work here. Save the picture instead.')}};
+$('#copytext').onclick=async()=>{try{await navigator.clipboard.writeText(shot.text+'\n'+shot.url);said('Text and link copied.')}catch(e){said('Copying did not work here. Copy the address from the address bar.')}};
+$('#sharebox').onclick=e=>{if(e.target===$('#sharebox'))$('#sharebox').close()};
 setInterval(()=>{if(D&&D.state.status!=='finished')tiles()},1000);
 setInterval(()=>{if(!document.hidden&&active)load()},15000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&active)load()});

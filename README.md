@@ -7,11 +7,17 @@ simulates the rest of the match.
 ## Host it on GitHub Pages (free)
 
 1. On GitHub, create a new **public** repository, e.g. `scc-odds`.
-2. Choose **uploading an existing file** and drop in `index.html`, `engine.js` and this README. Commit.
+2. Choose **uploading an existing file** and drop in `index.html`, `engine.js`, `preview.png` and this README. Commit.
 3. Go to **Settings > Pages**, set Source to **Deploy from a branch**, pick `main` and `/ (root)`, and save.
 4. After a minute or two it is live at `https://YOUR-NAME.github.io/scc-odds/`.
 
 Link straight to a match with `?p1=MagnusCarlsen&p2=Hikaru`, and add `&date=2026-12-16` for an older one.
+
+## Sharing
+
+**Share** under the score makes a picture of the current state to send, copy or save.
+A plain link shows the general `preview.png`, because messengers don't run the page. If you host
+this elsewhere, change the `og:image` address near the top of `index.html`.
 
 ## Try it locally
 
