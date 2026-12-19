@@ -452,7 +452,7 @@ async function build(q) {
   const { rows, ...state } = st;
   return {
     players, names, h2h: past.h2h.points, avg, format: fmt, state, prediction, history: curve, what_if: whatIf, ratings, rd, api_games: apiGames, manual: codes,
-    segments: SEGS.map(s => ({ name: s, minutes: minutes[s] })), last_end: last ? last.end : null, now: now(),
+    segments: SEGS.map(s => ({ name: s, minutes: minutes[s] })), first_start: last ? games[0].start : null, last_end: last ? last.end : null, now: now(),
     api_delay: delay, problem,
     games: games.map((g, i) => ({ ...rows[i], white: g.white, url: g.url, manual: !!g.manual, minutes: (g.end - g.start) / 60 })),
   };
