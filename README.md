@@ -31,14 +31,15 @@ Opening `index.html` by double-clicking does not work (browsers block workers th
 - Strength comes from six-month average ratings (gaps shrunk by about a third), the players' games against each other, and the results so far in the match. The settings were fitted to 77 past matches, about half of them SCC and the rest from a league with shorter segments; fitting on the SCC matches alone gives nearly the same values.
 - Not affiliated with Chess.com.
 
-## World Rapid Championship 2026
+## World Rapid & Blitz Championships 2026
 
 A separate page in `world/`, live at `https://ghotrix.github.io/scc-odds/world/`. It shows every player's
-chances of winning, finishing in the top 3 or the top 10, and lets you follow particular players.
+chances of winning and of a high finish, and lets you follow particular players. For Blitz it includes the
+knockout for the top four.
 
 - Results come from the public Lichess broadcast. Lichess limits how fast it can be asked, so a first visit late in the event can take about a minute.
-- `?event=rapid2025&round=10` replays last year's event.
-- Each player's strength is worked out from their classical rating and recent rapid and blitz games. Online and blitz levels may differ from the rapid level, so many online games can't drown out results at the board. Games come from [The Week in Chess](https://theweekinchess.com/) archives. Only the resulting numbers are stored here (`rapid2026.json`), not the games.
-- Model settings are at the top of `world/engine.js`. The strengths were fitted on 52,000 over-the-board rapid games from 2013 to 2026, and the simulation was checked on the 12 Swiss championships from 2013 to 2025.
-- Pairings of future rounds are approximate, and the result of a play-off for first place is not picked up.
+- `?event=rapid2026` and `?event=blitz2026` open one event; `?event=rapid2025&round=10` and `?event=blitz2025&round=19` replay last year's.
+- Each player's strength is worked out from their classical rating and recent rapid and blitz games. Online and blitz levels may differ from the rapid level, so many online games can't drown out results at the board. Games come from [The Week in Chess](https://theweekinchess.com/) archives. Only the resulting numbers are stored here (`rapid2026.json`, `blitz2026.json`), not the games.
+- Model settings are at the top of `world/engine.js`. The strengths were fitted on 52,000 over-the-board rapid games from 2013 to 2026, and for Blitz on 56,000 over-the-board blitz games. The simulation was checked on 12 World Rapid and 11 World Blitz Championships.
+- Pairings of future rounds are approximate, and the result of a play-off for first place in the Rapid is not picked up.
 - Not affiliated with FIDE or Lichess.

@@ -1,9 +1,13 @@
-/* World Rapid odds: simulates the rest of a Swiss tournament for the whole field.
+/* World Rapid and Blitz odds: simulates the rest of a Swiss tournament for the whole field.
    Runs as a Web Worker: receives {id, q}, answers {id, data}. */
 
-// ---------- model settings (fitted on 12 World Rapid Championships, 2013 to 2025) ----------
-const WHITE_ADV = 32;                       // Elo
-const DRAW = { base: -0.614, slope: 0.342, centre: 2558 };   // draws get more common between stronger players
+// ---------- model settings (fitted on 12 World Rapid and 12 World Blitz Championships, 2013 to 2025) ----------
+// white: White's advantage in Elo. draw: draws get more common between stronger players.
+const MODEL = {
+  rapid: { white: 32, draw: { base: -0.614, slope: 0.342, centre: 2558 } },
+  blitz: { white: 26, draw: { base: -1.274, slope: 0.336, centre: 2558 } },
+};
+let WHITE_ADV, D_TABLE;
 const SIMS = 10000, TIME_LIMIT = 6000;      // simulations, and the most milliseconds to spend on them
 const API = 'https://lichess.org/api/broadcast/';
 const BURST = 7, FAST = 350, SLOW = 3000;   // Lichess refuses more than about ten quick requests: a few fast, then one per 3 s
@@ -16,7 +20,12 @@ const K = Math.LN10 / 400;
 
 // Lookup tables: the simulation asks for these millions of times.
 const P_TABLE = Float32Array.from({ length: 2401 }, (_, i) => logistic((i - 1200) * K));
-const D_TABLE = Float32Array.from({ length: 1601 }, (_, i) => logistic(DRAW.base + DRAW.slope * (i + 1600 - DRAW.centre) / 100));
+function configure(kind) {
+  const { white, draw } = MODEL[kind];
+  WHITE_ADV = white;
+  D_TABLE = Float32Array.from({ length: 1601 }, (_, i) => logistic(draw.base + draw.slope * (i + 1600 - draw.centre) / 100));
+}
+configure('rapid');
 /* Expected score and draw chance for White, given both strengths. */
 function chances(white, black) {
   const p = P_TABLE[Math.max(0, Math.min(2400, Math.round(white - black + WHITE_ADV) + 1200))];
@@ -132,9 +141,34 @@ function playoff(tied, theta) {
   return field[0];
 }
 
+/* Knockout match: 4 games with alternating colours, then one sudden-death game, where a draw counts for Black.
+   m: {a, b, games: [{w, b, res}], sudden: {w, b, res} or null}. Returns the winner, or -1 if undecided. */
+function decided(m) {
+  let x = 0, n = 0;
+  for (const g of m.games) if (g.res !== null) { x += g.w === m.a ? g.res : 1 - g.res; n++; }
+  if (x > 2) return m.a;
+  if (n - x > 2) return m.b;
+  return m.sudden && m.sudden.res !== null ? (m.sudden.res === 1 ? m.sudden.w : m.sudden.b) : -1;
+}
+function playMatch(m, theta) {
+  const w = decided(m); if (w >= 0) return w;
+  let x = 0, n = 0, white = m.a;                   // the higher seed usually starts with White
+  for (const g of m.games) { x += g.res === null ? (g.w === m.a ? play(theta[m.a], theta[m.b]) : 1 - play(theta[m.b], theta[m.a])) : g.w === m.a ? g.res : 1 - g.res; n++; white = g.w === m.a ? m.b : m.a; }
+  for (; n < 4 && x <= 2 && n - x <= 2; n++) { x += white === m.a ? play(theta[m.a], theta[m.b]) : 1 - play(theta[m.b], theta[m.a]); white = white === m.a ? m.b : m.a; }
+  if (x !== 2) return x > 2 ? m.a : m.b;
+  return Math.random() < P_TABLE[Math.max(0, Math.min(2400, Math.round(theta[m.a] - theta[m.b]) + 1200))] ? m.a : m.b;
+}
+/* Top four after the Swiss: 1 v 4 and 2 v 3, then the final. ko holds the real matches, as far as they are known. */
+function knockout(four, ko, theta) {
+  const semis = ko.semis.length === 2 ? ko.semis : [{ a: four[0], b: four[3], games: [], sudden: null }, { a: four[1], b: four[2], games: [], sudden: null }];
+  const [x, y] = semis.map(m => playMatch(m, theta));
+  const final = ko.final || { a: x, b: y, games: [], sudden: null };
+  return [playMatch(final, theta), final.a, final.b, semis];
+}
+
 /* Simulate the rest of the tournament many times. */
 function simulate(players, st, sims = SIMS, limit = TIME_LIMIT, report = () => {}) {
-  const { n, total } = st, { mean, sd } = update(players, st.games);
+  const { n, total, ko } = st, { mean, sd } = update(players, ko ? st.games.concat(ko.played) : st.games);
   const win = new Float64Array(n), top3 = new Float64Array(n), top10 = new Float64Array(n), sum = new Float64Array(n);
   const theta = new Float64Array(n), score = new Float64Array(n), colour = new Int8Array(n), last = new Int8Array(n);
   const bye = new Uint8Array(n), opp = new Int16Array(n * total), met = new Uint8Array(n * n);
@@ -204,9 +238,15 @@ function simulate(players, st, sims = SIMS, limit = TIME_LIMIT, report = () => {
     order = order.filter(i => score[i] >= line);   // only the top needs tie-breaks
     const bh = new Map(order.map(i => [i, buchholz(i, opp, score, total, total)]));
     order.sort((a, b) => score[b] - score[a] || bh.get(b)[0] - bh.get(a)[0] || bh.get(b)[1] - bh.get(a)[1] || a - b);
+    winners[score[order[0]] * 2]++;
+    if (ko) {                                      // top3 counts finalists here, and top10 the four who qualify
+      const [champion, x, y, semis] = knockout(order, ko, theta);
+      win[champion]++; top3[x]++; top3[y]++;
+      for (const m of semis) { top10[m.a]++; top10[m.b]++; }
+      continue;
+    }
     const tied = order.filter(i => score[i] === score[order[0]]);
     const champion = tied.length === 1 ? tied[0] : playoff(tied, theta);
-    winners[score[order[0]] * 2]++;
     win[champion]++; top3[champion]++; top10[champion]++;
     let place = 1;
     for (const i of order) { if (i === champion) continue; place++; if (place <= 3) top3[i]++; if (place <= 10) top10[i]++; else break; }
@@ -249,12 +289,31 @@ async function keep(id, data) {
   try { await (await caches.open(KEEP)).put(API + id, new Response(JSON.stringify(data))); } catch (e) { /* private window: do without */ }
 }
 
+/* The knockout is a separate broadcast. Each phase has rounds "Game 1" to "Game 4" and a sudden-death game. */
+async function refreshKnockout(ev) {
+  if (!ev.koTour || now() - ev.koAt > 60000) { ev.koTour = await lichess(ev.info.koTour); ev.koAt = now(); }
+  for (const phase of ['semi', 'final']) {
+    const list = ev.koTour.rounds.filter(r => (/semi/i.test(r.name) ? 'semi' : /final/i.test(r.name) && !/quarter/i.test(r.name) ? 'final' : '') === phase);
+    if (phase === 'semi' && [...ev.ko.values()].some(p => p.phase === 'final' && p.games.length)) continue;   // semifinals are over
+    for (const r of list) {
+      const old = ev.ko.get(r.id);
+      if (old && old.final) continue;
+      const saved = await kept(r.id), d = saved || await lichess('-/-/' + r.id), over = !!d.round.finished;
+      const games = (d.games || []).filter(g => g.players && g.players.every(p => p.fideId || p.name)).map(g => ({
+        w: g.players[0], b: g.players[1], res: g.status in RESULT ? RESULT[g.status] : null, started: !!g.lastMove }));
+      ev.ko.set(r.id, { phase, sudden: !/game/i.test(r.name) || /sudden|tie/i.test(r.name), final: over, games: over ? games.filter(g => g.res !== null) : games });
+      if (over && !saved) await keep(r.id, { round: { finished: true }, games: d.games });
+      if (!over) break;                         // later games of this phase haven't begun
+    }
+  }
+}
+
 const events = new Map();                   // event name -> {info, rounds: Map(number -> {final, games}), ...}
 async function getEvent(name) {
   if (events.has(name)) return events.get(name);
   const r = await fetch(name + '.json', { cache: 'no-cache' });
   if (!r.ok) throw new DataError('missing', r.status);
-  const info = await r.json(), ev = { info, parts: new Map(), tours: null, toursAt: 0, ok: null };
+  const info = await r.json(), ev = { info, parts: new Map(), ko: new Map(), koTour: null, koAt: 0, tours: null, toursAt: 0, ok: null };
   events.set(name, ev);
   return ev;
 }
@@ -291,6 +350,8 @@ async function refresh(ev, progress) {
       w: g.players[0], b: g.players[1], res: g.status in RESULT ? RESULT[g.status] : null, started: !!g.lastMove, id: g.id, round: t.id })) });
     if (!saved && ev.parts.get(t.key).final) await keep(t.id, { round: { finished: true }, games });
   }
+  const left = n => ev.tours.some((_, k) => !(ev.parts.get(k + ':' + n) || {}).final);
+  if (ev.info.koTour && !(left(ev.info.rounds) && !baked.has(ev.info.rounds))) await refreshKnockout(ev);
   ev.ok = now();
 }
 
@@ -315,7 +376,32 @@ function assemble(ev, upTo) {
   }
   const list = [];
   for (let r = 0; r < Math.min(rounds.length, upTo ?? Infinity); r++) { if (!rounds[r]) break; list.push(rounds[r]); }
-  return { players, rounds: list };
+  // Knockout games, as matches
+  let ko = null;
+  if (ev.info.kind === 'blitz') {
+    ko = { semis: [], final: null, played: [] };
+    const all = (ev.info.ko || []).map(([phase, sudden, w, b, res]) => ({ phase, sudden, w: who({ fideId: w }), b: who({ fideId: b }), res, started: true }));
+    for (const p of ev.ko ? ev.ko.values() : []) for (const g of p.games) all.push({ ...g, phase: p.phase, sudden: p.sudden, w: who(g.w), b: who(g.b) });
+    if (list.length === ev.info.rounds) for (const g of all) {
+      if (g.phase === 'semi' ? upTo <= ev.info.rounds : upTo <= ev.info.rounds + 1) continue;
+      let m = g.phase === 'final' ? ko.final : ko.semis.find(x => x.a === g.w || x.b === g.w);
+      if (!m) { m = { a: g.w, b: g.b, games: [], sudden: null }; if (g.phase === 'final') ko.final = m; else ko.semis.push(m); }
+      if (g.sudden) m.sudden = g; else m.games.push(g);
+      if (g.res !== null) ko.played.push([g.w, g.b, g.res]);
+    }
+    if (ko.semis.length !== 2) ko.semis = [];
+  }
+  return { players, rounds: list, ko };
+}
+
+/* The knockout matches of the current phase, with each side's chance of winning the match. */
+function matches(ko, sim) {
+  return (ko.final ? [ko.final] : ko.semis).map(m => {
+    let x = 0, n = 0;
+    for (const g of m.games) if (g.res !== null) { x += g.w === m.a ? g.res : 1 - g.res; n++; }
+    const p = ko.final ? sim.win[m.a] : sim.top3[m.a];
+    return { a: m.a, b: m.b, x, y: n - x, begun: m.games.length > 0, sudden: !!m.sudden, winner: decided(m), p };
+  });
 }
 
 const memory = new Map();
@@ -324,18 +410,27 @@ async function build(q, progress = () => {}, report = () => {}) {
   let problem = null;
   try { await refresh(ev, progress); }
   catch (e) { if (!(e instanceof DataError)) throw e; problem = { kind: e.kind, code: e.code, since: ev.ok }; }
-  const { players, rounds } = assemble(ev, q.round), total = ev.info.rounds, st = buildState(players, rounds, total);
-  const key = q.event + '|' + JSON.stringify([players.length, rounds.map(r => r.map(g => [g.w, g.b, g.res]))]);
+  configure(ev.info.kind);
+  const { players, rounds, ko } = assemble(ev, q.round), total = ev.info.rounds, st = buildState(players, rounds, total);
+  st.ko = ko;
+  const place = standings(st), swissDone = st.done === total;
+  let expected = false;
+  if (ko && swissDone && !ko.semis.length) {       // pairings not published yet: 1 v 4 and 2 v 3
+    const [a, b, c, d] = [1, 2, 3, 4].map(k => place.indexOf(k));
+    ko.semis = [[a, d], [b, c]].map(([x, y]) => ({ a: x, b: y, games: [], sudden: null })); expected = true;
+  }
+  const key = q.event + '|' + JSON.stringify([players.length, rounds.map(r => r.map(g => [g.w, g.b, g.res])), ko && [ko.semis, ko.final]]);
   let sim = memory.get(key);
   if (!sim) {
     sim = simulate(players, st, SIMS, TIME_LIMIT, report);
     if (memory.size >= 20) memory.delete(memory.keys().next().value);   // keep recent ones: going back a round is instant
     memory.set(key, sim);
   }
-  const place = standings(st), finished = st.done === total;
+  const champion = ko && ko.final ? decided(ko.final) : -1, finished = ko ? champion >= 0 : swissDone;
   const next = ev.tours ? ev.tours[0].rounds.find(r => !r.finished && !r.ongoing && +(/\d+/.exec(r.name) || [0])[0] > st.done) : null;
   return {
-    info: { title: ev.info.title, section: ev.info.section, place: ev.info.place, rounds: total, asOf: ev.info.asOf, since: new Date(ev.info.since).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }), live: !!ev.info.live, starts: ev.info.starts, stored: Object.keys(ev.info.results || {}).length },
+    info: { kind: ev.info.kind, title: ev.info.title, section: ev.info.section, place: ev.info.place, rounds: total, asOf: ev.info.asOf, since: new Date(ev.info.since).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }), live: !!ev.info.live, starts: ev.info.starts, stored: Object.keys(ev.info.results || {}).length + (ev.info.ko ? 2 : 0) },
+    swissDone, expected, matches: swissDone && ko ? matches(ko, sim) : null, phase: !swissDone || !ko ? '' : ko.final ? 'final' : 'semi',
     done: st.done, current: st.current, finished, partial: st.partial, problem, now: now(), nextStart: next ? next.startsAt : null,
     sims: sim.sims, ms: sim.ms, winning: sim.winning,
     players: players.map((p, i) => ({ id: p.id, name: p.name, title: p.title, fed: p.fed, rating: p.rating, games: p.games, active: !!st.active[i], place: place[i],

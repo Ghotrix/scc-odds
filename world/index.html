@@ -3,22 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>World Rapid 2026 odds</title>
-<meta name="description" content="Live chances for every player in the World Rapid Championship, from simulating the remaining rounds.">
+<title>World Rapid &amp; Blitz 2026 odds</title>
+<meta name="description" content="Live chances for every player in the World Rapid and Blitz Championships, from simulating the remaining rounds.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="World Rapid Championship 2026: live chances">
+<meta property="og:title" content="World Rapid &amp; Blitz Championships 2026: live chances">
 <meta property="og:description" content="Who wins? Live chances for every player, updated as games finish.">
 <meta property="og:image" content="https://ghotrix.github.io/scc-odds/world/preview.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <style>
-:root{color-scheme:light;--page:#f9f9f9;--card:#fff;--ink:#191919;--ink2:#666;--grid:#e7e7e7;--axis:#c2c2c2;--ring:rgba(11,11,11,.1);--p1:#257de0;--white:#f4f4f4;--black:#3a3a3a;--draw:#a9a9a9;--up:#0b7a53;--upbg:rgba(11,122,83,.1);--down:#b04a00;--downbg:rgba(176,74,0,.1)}
-@media (prefers-color-scheme:dark){:root{color-scheme:dark;--page:#0b0b0b;--card:#191919;--ink:#efefef;--ink2:#9c9c9c;--grid:#303030;--axis:#474747;--ring:rgba(255,255,255,.1);--p1:#338ced;--white:#e8e8e8;--black:#050505;--draw:#6b6b6b;--up:#4fc792;--upbg:rgba(79,199,146,.13);--down:#f29a55;--downbg:rgba(242,154,85,.13)}}
+:root{color-scheme:light;--page:#f9f9f9;--card:#fff;--ink:#191919;--ink2:#666;--grid:#e7e7e7;--axis:#c2c2c2;--ring:rgba(11,11,11,.1);--p1:#257de0;--white:#f4f4f4;--black:#3a3a3a;--draw:#a9a9a9}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--page:#0b0b0b;--card:#191919;--ink:#efefef;--ink2:#9c9c9c;--grid:#303030;--axis:#474747;--ring:rgba(255,255,255,.1);--p1:#338ced;--white:#e8e8e8;--black:#050505;--draw:#6b6b6b}}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--page);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
 main{max-width:920px;margin:0 auto;padding:20px 16px 48px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
 h1{font-size:24px;line-height:1.2;margin:0}h2{font-size:15px;margin:0 0 2px}
+#tabs{display:inline-flex;margin-bottom:12px;border:1px solid var(--axis);border-radius:8px;overflow:hidden}#tabs a{padding:6px 18px;color:var(--ink);text-decoration:none}#tabs a:hover{background:var(--grid)}#tabs a[aria-current]{background:var(--ink);color:var(--page);font-weight:600}
 .sub{color:var(--ink2);font-size:13px;margin:0}.sub a,.foot a{color:inherit}
 .card{background:var(--card);border:1px solid var(--ring);border-radius:12px;padding:16px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.grow{flex:1 1 200px;min-width:0}
@@ -36,8 +37,6 @@ td.l{white-space:normal;overflow-wrap:anywhere}td small,.sm{color:var(--ink2);fo
 th.s,td.s{width:38px;padding:0}th.l:nth-child(2){width:38%}.star{border:0;background:none;font-size:18px;line-height:1;width:38px;height:40px;padding:0;color:var(--ink2)}.star.on{color:#e0a100}
 .name{border:0;background:none;padding:6px 0;text-align:left;font-weight:600}.name:hover{text-decoration:underline}
 .win{display:grid;grid-template-columns:minmax(40px,110px) 58px;gap:8px;align-items:center;justify-content:end}.win i{display:block;height:10px;border-radius:0 3px 3px 0;background:var(--p1);min-width:1px}.win b{font-weight:600}
-.up td{background:var(--upbg)}.down td{background:var(--downbg)}td small.gap{display:block;padding-bottom:6px}.up .gap,.key .up{color:var(--up)}.down .gap,.key .down{color:var(--down)}
-.key{margin-top:10px}.key b{font-weight:600;padding:1px 6px;border-radius:4px;white-space:nowrap}.key .up{background:var(--upbg)}.key .down{background:var(--downbg)}
 .group td{height:auto;padding:12px 8px 4px;font-size:12px;color:var(--ink2);text-align:left;border:0}
 .more td{white-space:normal;text-align:left;padding:4px 8px 14px 38px;border:0;height:auto}.facts{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:13px;color:var(--ink2)}.facts b{color:var(--ink);font-weight:600}
 .path{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;font-size:13px}.path span{white-space:nowrap}
@@ -53,8 +52,9 @@ th.s,td.s{width:38px;padding:0}th.l:nth-child(2){width:38%}.star{border:0;backgr
 </head>
 <body><main>
 <header>
-  <h1 id="title">World Rapid Championship 2026</h1>
-  <p class="sub" id="where">Open · Istanbul</p>
+  <nav id="tabs" aria-label="Championship"><a href="?event=rapid2026" data-kind="rapid">Rapid</a><a href="?event=blitz2026" data-kind="blitz">Blitz</a></nav>
+  <h1 id="title">World Rapid &amp; Blitz 2026</h1>
+  <p class="sub" id="where">Open</p>
   <div id="status" role="status">Loading…</div>
   <p class="sub" id="note"></p>
 </header>
@@ -69,8 +69,7 @@ th.s,td.s{width:38px;padding:0}th.l:nth-child(2){width:38%}.star{border:0;backgr
     <button id="share">Share</button>
   </div>
   <p class="sub" id="said" role="status"></p>
-  <p class="sub key" id="key" hidden>Colour marks players whose calculated strength differs most from their official rapid rating: <b class="up">▲ furthest above it</b> and <b class="down">▼ furthest below it</b>, 5% of the players each.</p>
-  <table><thead><tr><th class="s"><span hidden>Follow</span></th><th class="l">Player</th><th>Points</th><th>Wins it</th><th>Top 3</th><th class="o">Top 10</th><th class="o">Expected points</th></tr></thead><tbody id="rows"></tbody></table>
+  <table><thead><tr><th class="s"><span hidden>Follow</span></th><th class="l">Player</th><th>Points</th><th>Wins it</th><th id="c1">Top 3</th><th class="o" id="c2">Top 10</th><th class="o">Expected points</th></tr></thead><tbody id="rows"></tbody></table>
   <button class="wide" id="all"></button>
 </section>
 <section class="card" id="round" hidden><h2 id="rh"></h2><p class="sub" id="rs"></p><div id="games" style="margin-top:8px"></div><button class="wide" id="allg"></button></section>
@@ -79,7 +78,9 @@ th.s,td.s{width:38px;padding:0}th.l:nth-child(2){width:38%}.star{border:0;backgr
 </main>
 <script>
 const $=s=>document.querySelector(s),mk=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
-const Q=new URLSearchParams(location.search),EVENT=/^rapid20(25|26)$/.test(Q.get('event')||'')?Q.get('event'):'rapid2026';
+const Q=new URLSearchParams(location.search),EVENT=/^(rapid|blitz)20(25|26)$/.test(Q.get('event')||'')?Q.get('event'):Date.now()<Date.UTC(2026,11,28,21)?'rapid2026':'blitz2026',BLITZ=EVENT.startsWith('blitz');
+const COLS=BLITZ?['In final','Top 4']:['Top 3','Top 10'];
+document.querySelectorAll('#tabs a').forEach(a=>{if(EVENT.startsWith(a.dataset.kind))a.setAttribute('aria-current','page')});$('#c1').textContent=COLS[0];$('#c2').textContent=COLS[1];
 const SHORT=15,BOARDS=8;
 let D=null,open=null,all=false,allg=false,busy=false,again=false,round=Q.has('round')?Math.max(0,parseInt(Q.get('round'))||0):null;
 const store={get(){try{return JSON.parse(localStorage.getItem('world-pins'))||[]}catch(e){return[]}},set(v){try{localStorage.setItem('world-pins',JSON.stringify(v))}catch(e){}}};
@@ -92,9 +93,11 @@ worker.onmessage=e=>{const w=waiting.get(e.data.id);if(!w)return;
 worker.onerror=()=>{waiting.forEach(w=>w[1](new Error('worker')));waiting.clear()};
 const ask=q=>new Promise((ok,no)=>{const id=++nextId;waiting.set(id,[ok,no]);worker.postMessage({id,q})});
 // Progress of the calculation: shown when someone is waiting for it, not for background updates
+// The replay slider: after the Swiss rounds come the semifinals and the final
+const stage=r=>{const n=D?.info.rounds??99;return!r?'before round 1':r<=n?'after round '+r:r===n+1?'after the semifinals':'after the final'},cap=s=>s[0].toUpperCase()+s.slice(1);
 let wanted=true,barTimer=0;
 function bar(part){$('#bar i').style.width=part*100+'%'}
-function waitOn(){wanted=true;if(D&&!D.info.live)$('#status').textContent=round?`Working out the chances after round ${round}…`:'Working out the chances before round 1…';bar(0);clearTimeout(barTimer);barTimer=setTimeout(()=>{$('#bar').hidden=false;$('#stale').classList.add('stale');$('#stale').setAttribute('aria-busy','true')},120)}
+function waitOn(){wanted=true;if(D&&!D.info.live)$('#status').textContent=round?`Working out the chances ${stage(round)}…`:'Working out the chances before round 1…';bar(0);clearTimeout(barTimer);barTimer=setTimeout(()=>{$('#bar').hidden=false;$('#stale').classList.add('stale');$('#stale').setAttribute('aria-busy','true')},120)}
 function waitOff(){wanted=false;clearTimeout(barTimer);$('#bar').hidden=true;$('#stale').classList.remove('stale');$('#stale').removeAttribute('aria-busy');if(D)status()}
 const pct=(p,sure)=>sure&&(p===0||p===1)?p*100+'%':p<.001?'<0.1%':p>.999?'>99.9%':(p*100).toFixed(1)+'%';
 const pts=x=>Number.isInteger(x)?String(x):Math.floor(x)?Math.floor(x)+'½':'½';
@@ -114,11 +117,11 @@ async function load(){
   if(busy){again=true;return}busy=true;
   try{const asked=round,d=await ask({event:EVENT,round:round??undefined});
     if(asked!==round);                          // the slider moved on meanwhile: wait for that round
-    else if(d.error)trouble({kind:d.error});else{D=d;if(!d.info.live&&round===null)round=d.done;render();trouble(d.problem)}
+    else if(d.error)trouble({kind:d.error});else{D=d;if(!d.info.live&&round===null)round=d.info.stored;render();trouble(d.problem)}
   }catch(e){trouble({kind:'internal'})}
   busy=false;if(again){again=false;if(wanted)bar(0);load()}else waitOff()
 }
-function url(){const u=new URL(location.pathname,location.origin);if(EVENT!=='rapid2026')u.searchParams.set('event',EVENT);if(!D?.info.live&&round!==null)u.searchParams.set('round',round);
+function url(){const u=new URL(location.pathname,location.origin);u.searchParams.set('event',EVENT);if(!D?.info.live&&round!==null)u.searchParams.set('round',round);
   return u.href+(pins.length?(u.search?'&':'?')+'follow='+pins.join(','):'')}
 function save(){store.set(pins);history.replaceState(null,'',url())}
 function toggle(id){pins=pins.includes(id)?pins.filter(x=>x!==id):[...pins,id].slice(-30);save();table();games()}
@@ -126,45 +129,46 @@ function toggle(id){pins=pins.includes(id)?pins.filter(x=>x!==id):[...pins,id].s
 function status(){
   const g=D.games,left=g.filter(x=>x.res===null).length,total=D.info.rounds,S=$('#status'),N=$('#note');
   const tied=D.finished&&D.players.filter(p=>p.win>0).length>1,champ=D.finished&&!tied?D.players.find(p=>p.win===1):null;
-  S.textContent=champ?`${champ.name} wins with ${pts(champ.score)} points`:tied?'All rounds played · play-off for first place':D.current===0?(D.info.live?'Not started yet':'Before round 1')
+  const ko=D.phase==='semi'?'Semifinals':'Final',over=D.matches&&D.matches.length&&D.matches.every(m=>m.winner>=0);
+  S.textContent=champ?(BLITZ?`${champ.name} is the World Blitz Champion`:`${champ.name} wins with ${pts(champ.score)} points`):D.phase?(over?ko+' finished':D.matches.some(m=>m.begun)?ko+' under way':'Top four decided · semifinals next'):tied?'All rounds played · play-off for first place':D.current===0?(D.info.live?'Not started yet':'Before round 1')
     :left===g.length&&!g.some(x=>x.started)?`Round ${D.current} of ${total} is about to start`:left?`Round ${D.current} of ${total} · ${g.length-left} of ${g.length} games finished`:`After round ${D.done} of ${total}`;
   const next=D.current===0&&D.info.live?D.info.starts:D.nextStart;
-  N.textContent=D.info.live&&!D.finished&&!left&&next?`Round ${D.done+1} starts ${clock(next)}, your time`:D.partial?'Some games are not covered by the broadcast, so the standings may have gaps.':'';
+  N.textContent=D.info.live&&!D.finished&&!D.swissDone&&!left&&next?`Round ${D.done+1} starts ${clock(next)}, your time`:D.partial?'Some games are not covered by the broadcast, so the standings may have gaps.':'';
 }
-/* Players whose calculated strength is furthest from their rapid rating: the top 5% each way. Without recent
-   games the strength is only guessed from the rating, so those players don't count. */
-const gap=p=>p.strength-p.rating;
-function outliers(){
-  const G=D.players.filter(p=>p.rating&&p.games).map(gap).sort((a,b)=>a-b),k=Math.max(1,Math.round(G.length*.05));
-  const low=Math.min(G[k-1],-1),high=Math.max(G[G.length-k],1);
-  return p=>!p.rating||!p.games?'':gap(p)>=high?'up':gap(p)<=low?'down':''}
+const sure=()=>BLITZ?D.swissDone:D.finished;                    // places can't change any more
 function detail(p,i){
   const r=mk('tr',null,'more'),c=mk('td');c.colSpan=7;const f=mk('div',null,'facts');
-  [['Rapid rating',p.rating||'none'],['Strength used',p.strength+(p.rating?` (${gap(p)<0?'−':'+'}${Math.abs(gap(p))} vs rating)`:'')],['Expected points',p.expected.toFixed(1)],['Top 10',pct(p.top10,D.finished)],[`Rapid and blitz games since ${D.info.since}, any opponent`,p.games.toLocaleString('en')]].forEach(([a,b])=>{const s=mk('span',a+' ');s.append(mk('b',b));f.append(s)});
+  [['Rapid rating',p.rating||'none'],['Strength used',p.strength],['Expected points',p.expected.toFixed(1)],[COLS[1],pct(p.top10,sure())],[`Rapid and blitz games since ${D.info.since}, any opponent`,p.games.toLocaleString('en')]].forEach(([a,b])=>{const s=mk('span',a+' ');s.append(mk('b',b));f.append(s)});
   c.append(f);const path=D.path[i];
   if(path.length){const w=mk('div',null,'path');path.forEach((g,k)=>w.append(mk('span',g?`${k+1}. ${g.s===null?'…':g.s===1?'won':g.s===0?'lost':'drew'} ${g.s===null?'vs':g.s===1?'against':g.s===0?'to':'with'} ${D.players[g.o].name}`:`${k+1}. no game`)));c.append(w)}
   r.append(c);return r}
-function row(p,i,max,mark){
-  const r=mk('tr',null,mark),on=pins.includes(p.id),a=mk('td',null,'s'),b=mk('button',on?'★':'☆','star'+(on?' on':''));
+function row(p,i,max){
+  const r=mk('tr'),on=pins.includes(p.id),a=mk('td',null,'s'),b=mk('button',on?'★':'☆','star'+(on?' on':''));
   b.setAttribute('aria-label',(on?'Stop following ':'Follow ')+p.name);b.setAttribute('aria-pressed',on);b.onclick=()=>toggle(p.id);a.append(b);
   const c=mk('td',null,'l'),n=mk('button',p.name,'name');n.setAttribute('aria-expanded',open===p.id);n.onclick=()=>{open=open===p.id?null:p.id;table()};
   c.append(n,' ',mk('small',[p.fed,D.done?'#'+p.place:'',p.active?'':'not playing'].filter(Boolean).join(' · ')));
-  if(mark)c.append(mk('small',`${mark==='up'?'▲':'▼'} strength ${Math.abs(gap(p))} ${mark==='up'?'above':'below'} rating`,'gap'));
   const w=mk('td'),box=mk('div',null,'win'),bar=mk('i');bar.style.width=Math.min(100,p.win/max*100)+'%';box.append(bar,mk('b',pct(p.win,D.finished)));w.append(box);
-  r.append(a,c,mk('td',pts(p.score)),w,mk('td',pct(p.top3,D.finished)),mk('td',pct(p.top10,D.finished),'o'),mk('td',p.expected.toFixed(1),'o'));return r}
+  r.append(a,c,mk('td',pts(p.score)),w,mk('td',pct(p.top3,D.finished||D.phase==='final'||D.matches&&D.matches.every(m=>m.winner>=0))),mk('td',pct(p.top10,sure()),'o'),mk('td',p.expected.toFixed(1),'o'));return r}
 function table(){
-  const P=D.players.map((p,i)=>[p,i]),by=$('#sort').value,T=$('#rows'),max=Math.max(...D.players.map(p=>p.win),.001),mark=outliers();
+  const P=D.players.map((p,i)=>[p,i]),by=$('#sort').value,T=$('#rows'),max=Math.max(...D.players.map(p=>p.win),.001);
   const cmp={win:(a,b)=>b[0].win-a[0].win||b[0].top3-a[0].top3||b[0].top10-a[0].top10||b[0].expected-a[0].expected,place:(a,b)=>a[0].place-b[0].place,rating:(a,b)=>b[0].rating-a[0].rating}[by];
   P.sort(cmp);const mine=P.filter(([p])=>pins.includes(p.id)),show=all?P:P.slice(0,SHORT);
-  const group=t=>{const r=mk('tr',null,'group'),c=mk('td',t);c.colSpan=7;r.append(c);return r},add=([p,i])=>{T.append(row(p,i,max,mark(p)));if(open===p.id)T.append(detail(p,i))};
+  const group=t=>{const r=mk('tr',null,'group'),c=mk('td',t);c.colSpan=7;r.append(c);return r},add=([p,i])=>{T.append(row(p,i,max));if(open===p.id)T.append(detail(p,i))};
   T.replaceChildren();
   if(mine.length){T.append(group('You follow'));mine.forEach(add);T.append(group(by==='win'?'Favourites':by==='place'?'Standings':'Top rated'))}
   const rest=show.filter(([p])=>!pins.includes(p.id));rest.forEach(add);
-  $('#key').hidden=!T.querySelector('.gap');
   $('#all').textContent=all?'Show fewer':`Show all ${P.length} players`;
 }
 function games(){
-  const G=D.games,C=$('#round');C.hidden=!G.length;if(!G.length)return;
+  const G=D.games,C=$('#round');C.hidden=!G.length&&!D.phase;if(C.hidden)return;
+  if(D.phase){
+    const R=$('#games');R.replaceChildren();$('#allg').hidden=true;$('#rh').textContent=D.phase==='semi'?'Semifinals':'Final';
+    $('#rs').textContent=D.expected?'Expected pairings, until Lichess publishes them: first plays fourth, second plays third.':D.matches.length?'Four games, then one sudden-death game if level. The bar shows who is likely to win the match.':'Waiting for Lichess to publish the pairings. First plays fourth, second plays third.';
+    D.matches.forEach(m=>{const a=D.players[m.a],b=D.players[m.b],won=m.winner>=0,p=won?+(m.winner===m.a):m.p,r=mk('div',null,'game'+(pins.includes(a.id)||pins.includes(b.id)?' mine':'')),c=mk('div',null,'mid'),t=mk('div',null,'tri');
+      c.append(mk('strong',`${pts(m.x)} – ${pts(m.y)}`));[[p,'--p1'],[1-p,'--draw']].forEach(([v,k])=>{const i=mk('i');i.style.cssText=`width:${v*100}%;background:var(${k})`;t.append(i)});t.setAttribute('aria-hidden','true');
+      c.append(t,mk('span',won?(m.sudden?'won in sudden death':'match won'):`${Math.round(p*100)}% / ${100-Math.round(p*100)}%`));
+      const name=(x,w)=>{const e=mk('div',x.name);if(w)e.style.fontWeight=700;return e};r.append(name(a,m.winner===m.a),c,name(b,m.winner===m.b));R.append(r)});
+    return}
   const left=G.filter(g=>g.res===null).length,mine=g=>pins.includes(D.players[g.w].id)||pins.includes(D.players[g.b].id);
   $('#rh').textContent='Round '+D.current;$('#rs').textContent=left?'Chances are from before the game; they don\'t follow the moves.':'Results, with the chances each player had going by strength';
   const best=g=>Math.max(D.players[g.w].score,D.players[g.b].score),list=G.slice().sort((a,b)=>mine(b)-mine(a)||best(b)-best(a)||D.players[b.w].strength+D.players[b.b].strength-D.players[a.w].strength-D.players[a.b].strength);
@@ -179,13 +183,13 @@ function games(){
 }
 function render(){
   const I=D.info;document.title=I.title.replace('Championship ','')+' odds';$('#title').textContent=I.title;
-  const W=$('#where');W.textContent=`${I.section} · ${I.place} · `;const a=mk('a',I.live?'Replay last year\'s':'Go to this year\'s');a.href=I.live?'?event=rapid2025&round=0':'./';W.append(a);
+  const W=$('#where');W.textContent=`${I.section} · ${I.place} · `;const a=mk('a',I.live?'Replay last year\'s':'Go to this year\'s');a.href=I.live?`?event=${I.kind}2025&round=0`:`?event=${I.kind}2026`;W.append(a);
   status();$('#main').hidden=false;table();games();
-  $('#replay').hidden=I.live;if(!I.live){const s=$('#slide');s.max=I.stored;s.value=round;$('#slabel').textContent=round?`After round ${round}`:'Before round 1'}
-  $('#foot').replaceChildren(`Chances come from simulating the rest of the event ${D.sims.toLocaleString('en')} times. Each player's strength is worked out from their classical rating and recent rapid and blitz results, up to ${new Date(I.asOf).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})}, and then from their games here. Pairings of future rounds are approximate. A fan-made estimate, not affiliated with FIDE. Live results: `,Object.assign(mk('a','Lichess'),{href:'https://lichess.org/broadcast'}),'. Past games: ',Object.assign(mk('a','The Week in Chess'),{href:'https://theweekinchess.com/'}),'. ',Object.assign(mk('a','Speed Chess odds'),{href:'../'}),'.');
+  $('#replay').hidden=I.live;if(!I.live){const s=$('#slide');s.max=I.stored;s.value=round;$('#slabel').textContent=cap(stage(round))}
+  $('#foot').replaceChildren(`Chances come from simulating the rest of the event ${D.sims.toLocaleString('en')} times. Each player's strength is worked out from their classical rating and recent rapid and blitz results, up to ${new Date(I.asOf).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})}, and then from their games here. ${I.kind==='blitz'?'The knockout for the top four is included. ':''}Pairings of future rounds are approximate. A fan-made estimate, not affiliated with FIDE. Live results: `,Object.assign(mk('a','Lichess'),{href:'https://lichess.org/broadcast'}),'. Past games: ',Object.assign(mk('a','The Week in Chess'),{href:'https://theweekinchess.com/'}),'. ',Object.assign(mk('a','Speed Chess odds'),{href:'../'}),'.');
 }
 $('#sort').onchange=()=>table();$('#all').onclick=()=>{all=!all;table()};$('#allg').onclick=()=>{allg=!allg;games()};
-$('#slide').oninput=e=>{round=+e.target.value;$('#slabel').textContent=round?`After round ${round}`:'Before round 1'};$('#slide').onchange=()=>{save();waitOn();load()};
+$('#slide').oninput=e=>{round=+e.target.value;$('#slabel').textContent=cap(stage(round))};$('#slide').onchange=()=>{save();waitOn();load()};
 $('#q').oninput=()=>{const t=plain($('#q').value.trim()).split(/[\s,]+/).filter(Boolean),H=$('#hits');H.replaceChildren();if(!D||!t.length){H.hidden=true;return}
   const hit=D.players.filter(p=>{const s=plain(p.name);return t.every(x=>s.includes(x))}).slice(0,7);
   hit.forEach(p=>{const b=mk('button');b.type='button';b.append(mk('span',(pins.includes(p.id)?'★ ':'')+p.name),mk('span',pct(p.win,D.finished),'sm'));b.onclick=()=>{if(!pins.includes(p.id))toggle(p.id);open=p.id;table();$('#q').value='';H.hidden=true};H.append(b)});
@@ -193,7 +197,7 @@ $('#q').oninput=()=>{const t=plain($('#q').value.trim()).split(/[\s,]+/).filter(
 $('#q').onkeydown=e=>{if(e.key==='Enter')$('#hits button')?.click();if(e.key==='Escape'){$('#q').value='';$('#hits').hidden=true}};
 document.addEventListener('click',e=>{if(!e.target.closest('.find'))$('#hits').hidden=true});
 $('#share').onclick=async()=>{
-  const P=D.players,fav=P.slice().sort((a,b)=>b.win-a.win).slice(0,3),mine=P.filter(p=>pins.includes(p.id)&&!fav.includes(p)).slice(0,5),line=p=>`${p.name}: ${pct(p.win,D.finished)} to win, ${pct(p.top3,D.finished)} top 3`;
+  const P=D.players,fav=P.slice().sort((a,b)=>b.win-a.win).slice(0,3),mine=P.filter(p=>pins.includes(p.id)&&!fav.includes(p)).slice(0,5),line=p=>`${p.name}: ${pct(p.win,D.finished)} to win, ${pct(p.top3,D.finished)} ${BLITZ?'to reach the final':'top 3'}`;
   const text=[`${D.info.title} · ${$('#status').textContent}`,...fav.concat(mine).map(line)].join('\n'),link=url();
   try{if(navigator.share&&matchMedia('(pointer:coarse)').matches)await navigator.share({text,url:link});else{await navigator.clipboard.writeText(text+'\n'+link);$('#said').textContent='Text and link copied. Paste it into a chat.'}}
   catch(e){if(e.name!=='AbortError')$('#said').textContent='Copying did not work here. Copy the address from the address bar.'}};
