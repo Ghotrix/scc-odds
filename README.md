@@ -38,7 +38,7 @@ chances of winning, finishing in the top 3 or the top 10, and lets you follow pa
 
 - Results come from the public Lichess broadcast. Lichess limits how fast it can be asked, so a first visit late in the event can take about a minute.
 - `?event=rapid2025&round=10` replays last year's event.
-- Each player's strength is worked out from their classical rating and recent rapid and blitz games, using [The Week in Chess](https://theweekinchess.com/) archives. Only the resulting numbers are stored here (`rapid2026.json`), not the games.
-- Model settings are at the top of `world/engine.js`. They were fitted on the 2024 and 2025 events and checked on 2023 to 2025.
+- Each player's strength is worked out from their classical rating and recent rapid and blitz games. Online and blitz levels may differ from the rapid level, so many online games can't drown out results at the board. Games come from [The Week in Chess](https://theweekinchess.com/) archives. Only the resulting numbers are stored here (`rapid2026.json`), not the games.
+- Model settings are at the top of `world/engine.js`. The strengths were fitted on 52,000 over-the-board rapid games from 2013 to 2026, and the simulation was checked on the 12 Swiss championships from 2013 to 2025.
 - Pairings of future rounds are approximate, and the result of a play-off for first place is not picked up.
 - Not affiliated with FIDE or Lichess.

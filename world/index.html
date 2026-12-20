@@ -130,7 +130,7 @@ function status(){
 }
 function detail(p,i){
   const r=mk('tr',null,'more'),c=mk('td');c.colSpan=7;const f=mk('div',null,'facts');
-  [['Rapid rating',p.rating||'none'],['Strength used',p.strength],['Expected points',p.expected.toFixed(1)],['Top 10',pct(p.top10,D.finished)],['Recent games used',p.games.toLocaleString('en')]].forEach(([a,b])=>{const s=mk('span',a+' ');s.append(mk('b',b));f.append(s)});
+  [['Rapid rating',p.rating||'none'],['Strength used',p.strength],['Expected points',p.expected.toFixed(1)],['Top 10',pct(p.top10,D.finished)],[`Rapid and blitz games since ${D.info.since}, any opponent`,p.games.toLocaleString('en')]].forEach(([a,b])=>{const s=mk('span',a+' ');s.append(mk('b',b));f.append(s)});
   c.append(f);const path=D.path[i];
   if(path.length){const w=mk('div',null,'path');path.forEach((g,k)=>w.append(mk('span',g?`${k+1}. ${g.s===null?'…':g.s===1?'won':g.s===0?'lost':'drew'} ${g.s===null?'vs':g.s===1?'against':g.s===0?'to':'with'} ${D.players[g.o].name}`:`${k+1}. no game`)));c.append(w)}
   r.append(c);return r}
