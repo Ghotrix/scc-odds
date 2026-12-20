@@ -1,8 +1,8 @@
 /* World Rapid odds: simulates the rest of a Swiss tournament for the whole field.
    Runs as a Web Worker: receives {id, q}, answers {id, data}. */
 
-// ---------- model settings (fitted on the 2024 and 2025 World Rapid, 2,409 games) ----------
-const WHITE_ADV = 29;                       // Elo
+// ---------- model settings (fitted on 12 World Rapid Championships, 2013 to 2025) ----------
+const WHITE_ADV = 32;                       // Elo
 const DRAW = { base: -0.614, slope: 0.342, centre: 2558 };   // draws get more common between stronger players
 const SIMS = 10000, TIME_LIMIT = 6000;      // simulations, and the most milliseconds to spend on them
 const API = 'https://lichess.org/api/broadcast/';
@@ -335,7 +335,7 @@ async function build(q, progress = () => {}, report = () => {}) {
   const place = standings(st), finished = st.done === total;
   const next = ev.tours ? ev.tours[0].rounds.find(r => !r.finished && !r.ongoing && +(/\d+/.exec(r.name) || [0])[0] > st.done) : null;
   return {
-    info: { title: ev.info.title, section: ev.info.section, place: ev.info.place, rounds: total, asOf: ev.info.asOf, live: !!ev.info.live, starts: ev.info.starts, stored: Object.keys(ev.info.results || {}).length },
+    info: { title: ev.info.title, section: ev.info.section, place: ev.info.place, rounds: total, asOf: ev.info.asOf, since: new Date(ev.info.since).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }), live: !!ev.info.live, starts: ev.info.starts, stored: Object.keys(ev.info.results || {}).length },
     done: st.done, current: st.current, finished, partial: st.partial, problem, now: now(), nextStart: next ? next.startsAt : null,
     sims: sim.sims, ms: sim.ms, winning: sim.winning,
     players: players.map((p, i) => ({ id: p.id, name: p.name, title: p.title, fed: p.fed, rating: p.rating, games: p.games, active: !!st.active[i], place: place[i],
