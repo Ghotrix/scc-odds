@@ -463,6 +463,11 @@ async function build(q) {
   if (last && st.winner === null && st.segment === '1+1' && st.score[0] !== st.score[1] && now() - last.end > QUIET_END)
     Object.assign(st, { winner: st.score[1] > st.score[0] ? 1 : 0, status: 'finished', minutes_left: 0 });
   const prediction = predict(minutes, st, edgeAt(start, games, p1), paceAt(games));
+  // Once it is over: after how many games the final score (before any tiebreak) was the likeliest one.
+  const called = st.winner === null ? [] : games.flatMap((_, k) => {
+    const t = (predictAfter(games.slice(0, k)).top_lines || [])[0];
+    return t && t[0] === st.score[0] && t[1] === st.score[1] ? [k] : [];
+  });
   curve.push(prediction.p_win[0]);
   const whatIf = st.winner !== null ? [] : [['win1', 1], ['draw', 0.5], ['win2', 0]].map(([label, pts]) => ({
     label, p1: predictAfter([...games, nextGame(games, st, players, pts)]).p_win[0] }));
@@ -471,7 +476,7 @@ async function build(q) {
   const problem = failing ? { ...failing[1].err.problem, since: failing[1].ok } : null;
   const { rows, ...state } = st;
   return {
-    players, names, h2h: past.h2h.points, avg, format: fmt, state, prediction, history: curve, what_if: whatIf, ratings, rd, api_games: apiGames, manual: codes,
+    called, players, names, h2h: past.h2h.points, avg, format: fmt, state, prediction, history: curve, what_if: whatIf, ratings, rd, api_games: apiGames, manual: codes,
     segments: SEGS.map(s => ({ name: s, minutes: minutes[s] })), first_start: last ? games[0].start : null, last_end: last ? last.end : null, now: now(),
     api_delay: delay, problem,
     games: games.map((g, i) => ({ ...rows[i], white: g.white, url: g.url, manual: !!g.manual, minutes: (g.end - g.start) / 60 })),
