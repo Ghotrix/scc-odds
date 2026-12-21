@@ -168,10 +168,18 @@ function clock(snap){
   const g=D.games.length+1,run=since-4/60,long={'5+1':14,'3+1':9.5,'1+1':6}[s.segment];
   return['≈ '+f(s.minutes_left-since),run<long?`in ${s.segment} · game ${g} running ≈ ${f(run)} (estimated)`:`in ${s.segment} · game ${g} likely over, waiting for Chess.com`];
 }
+/* How the odds did, once a match is over: chances after 0, 1, … games (not the final result). */
+function record(){
+  const h=D.history.slice(0,-1),w=D.state.winner,N=D.names,ch=x=>w?1-x:x;if(!h.length||w===null)return[];
+  let k=h.length;while(k>0&&ch(h[k-1])>.5)k--;
+  const low=h.reduce((m,x,i)=>ch(x)<ch(h[m])?i:m,0),fav=ch(h[0])>=.5;
+  return[['Before the match',pct(ch(h[0])),fav?N[w]+' was favourite':N[1-w]+' was favourite'],
+    ['Winner favoured',k===h.length?(h.some(x=>ch(x)>.5)?'Not at the end':'Never'):k===0?'Throughout':'Since game '+k,`favourite at ${h.filter(x=>ch(x)>.5).length} of ${h.length} updates`],
+    ...(low?[['Winner at lowest',pct(ch(h[low])),'after game '+low]]:[])]}   // at the start: already shown
 function tile(a,b,c){const t=mk('div',null,'tile');t.append(mk('span',a),mk('strong',b),mk('em',c||''));return t}
 function tiles(){
   const s=D.state,p=D.prediction,T=$('#tiles');T.replaceChildren();const[a,b]=clock();
-  T.append(tile('Time left',a,b));
+  if(p.done)record().forEach(r=>T.append(tile(...r)));else T.append(tile('Time left',a,b));
   if(D.h2h[0]+D.h2h[1])T.append(tile('Head-to-head',n(D.h2h[0])+' – '+n(D.h2h[1]),'blitz and bullet games, 6 months'));
   if(!p.done){const e=p.exp_score;
     T.append(tile('Expected final score',e[0].toFixed(1)+' – '+e[1].toFixed(1),'before any tiebreak'));
@@ -266,6 +274,7 @@ function shareCard(){
     T.push(['Expected final score',p.exp_score.map(x=>x.toFixed(1)).join(' – '),'before any tiebreak']);
     if(s.segment!=='tiebreak')T.push(['Chance of a tiebreak',pct(p.p_tie),'']);
     T.push(['Games still to play','≈ '+p.exp_games_left.toFixed(1),''])}
+  else T.push(...record());
   if(D.h2h[0]+D.h2h[1]&&T.length<4)T.push(['Head-to-head',n(D.h2h[0])+' – '+n(D.h2h[1]),'6 months before match']);
   T.forEach(([h,v,e],i)=>{const step=full/Math.max(T.length,3),x=M+step*i,max=step-20;
     text(h,x,388,25,{color:ink2,max});text(v,x,438,42,{weight:600,max});text(e,x,474,23,{color:ink2,max})});
