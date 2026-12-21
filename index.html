@@ -151,11 +151,15 @@ F.onsubmit=e=>{e.preventDefault();reset()};
 $('#set').onchange=load;
 document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{if(!D)return;man+=b.dataset.m;load()});
 $('#undo').onclick=()=>{man=man.slice(0,-1);load()};
-function clock(){
+/* The clock runs on from the last data, but never more than STALE past it: a phone stops polling in the
+   background, and the chances shown next to it are as of that data. snap: as of the data itself (share card). */
+const STALE=40000,fresh=()=>Date.now()-got<STALE;
+function clock(snap){
   if(!D)return['',''];const s=D.state;
   if(s.status==='finished')return['Finished',''];
   if(s.segment==='tiebreak')return['Tiebreak',n(s.tb[0])+' – '+n(s.tb[1])+' in 1+1 games'];
-  const since=D.last_end?(D.now-D.last_end+(Date.now()-got)/1000)/60:0;
+  const since=D.last_end?(D.now-D.last_end+(snap?0:Math.min(Date.now()-got,STALE))/1000)/60:0;
+  if(!snap&&!fresh())return['…','updating…'];
   const f=m=>{m=Math.max(0,m);const t=Math.floor(m*60+.5);return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
   if(!s.segment_started)return[f(s.minutes_left),'full '+s.segment+' segment · no finished game in it yet'];
   if(s.break_likely)return[f(s.minutes_left),'in '+s.segment+' · break likely, clock paused'];
@@ -257,8 +261,8 @@ function shareCard(){
   const full=W-2*M,gap=w[0]>0&&w[1]>0?4:0,a=Math.round((full-gap)*w[0]);
   if(a>0)box(M,268,a,52,8,col('p1'));if(full-gap-a>0)box(M+a+gap,268,full-gap-a,52,8,col('p2'));
   const T=[];
-  if(!p.done){const[t,note]=clock();
-    if(s.status!=='pre')T.push(['Time left',t,s.segment==='tiebreak'?'':'in '+s.segment]);
+  if(!p.done){const[t,note]=clock(true);
+    if(s.status!=='pre')T.push(['Time left',t,s.segment==='tiebreak'?'':t==='≈ 0:00'?'last game under way':'in '+s.segment]);
     T.push(['Expected final score',p.exp_score.map(x=>x.toFixed(1)).join(' – '),'before any tiebreak']);
     if(s.segment!=='tiebreak')T.push(['Chance of a tiebreak',pct(p.p_tie),'']);
     T.push(['Games still to play','≈ '+p.exp_games_left.toFixed(1),''])}
@@ -274,6 +278,10 @@ function shareCard(){
 let shot=null;
 $('#share').onclick=async()=>{
   if(!D)return;
+  if(!fresh()&&D.state.status!=='finished'){        // old data: get the latest before drawing it
+    $('#said').textContent='Updating…';load();
+    for(let t=0;t<250&&(busy||!fresh());t++)await new Promise(r=>setTimeout(r,100));
+  }
   const say=t=>$('#said').textContent=t,text=shareText(),url=shareLink();
   try{
     const b=await shareCard(),f=new File([b],'scc-odds.png',{type:'image/png'});
