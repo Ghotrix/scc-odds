@@ -82,7 +82,7 @@ main,#out{grid-template-columns:minmax(0,1fr)}
     <div class="row foot"><button type="button" id="share">Share</button></div>
   </section>
   <div class="two">
-    <section class="card"><h2 id="ht"></h2><p class="sub">After each game; dashed line is an even match</p><div id="line"></div></section>
+    <section class="card"><h2 id="ht"></h2><p class="sub">After each game; dashed line is an even match<span id="swing"></span></p><div id="line"></div></section>
     <section class="card" id="finalcard"><h2>Most likely final scores</h2><p class="sub" id="fs"></p><div id="finals"></div><div class="key" id="key"></div></section>
   </div>
   <section class="card" id="next">
@@ -230,6 +230,10 @@ function chart(){
   S.append(sv('line',{x1:l,x2:W-r,y1:y(.5),y2:y(.5),stroke:'var(--ink2)','stroke-width':1.5,'stroke-dasharray':'6 4'}));
   let prev=null;D.games.forEach((g,i)=>{if(g.phase!==prev){if(prev)S.append(sv('line',{x1:x(i),x2:x(i),y1:t,y2:h-b,stroke:'var(--grid)'}));S.append(sv('text',{x:x(i)+4,y:h-8},g.phase));prev=g.phase}});
   S.append(sv('polyline',{points:H.map((v,i)=>x(i)+','+y(v)).join(' '),fill:'none',stroke:'var(--p1)','stroke-width':2,'stroke-linejoin':'round','stroke-linecap':'round'}));
+  // Once it is over: the game that moved the chance most.
+  let q=0;if(D.state.status==='finished')for(let i=1;i<H.length;i++)if(Math.abs(H[i]-H[i-1])>(q?Math.abs(H[q]-H[q-1]):.05))q=i;
+  if(q)S.append(sv('line',{x1:x(q-1),y1:y(H[q-1]),x2:x(q),y2:y(H[q]),stroke:'var(--ink)','stroke-width':5,'stroke-linecap':'round'}));
+  $('#swing').textContent=q?`. Thick line: biggest swing, game ${q} (${Math.round(H[q-1]*100)}% → ${Math.round(H[q]*100)}%)`:'';
   const e=H.length-1;S.append(sv('circle',{cx:x(e),cy:y(H[e]),r:5,fill:'var(--p1)',stroke:'var(--card)','stroke-width':2}),sv('text',{x:x(e)+9,y:y(H[e])+4,style:'fill:var(--ink);font-weight:600'},pct(H[e])));
   const c=sv('line',{y1:t,y2:h-b,stroke:'var(--axis)',visibility:'hidden'}),d=sv('circle',{r:4,fill:'var(--p1)',stroke:'var(--card)','stroke-width':2,visibility:'hidden'});S.append(c,d);
   const T=$('#tip');
