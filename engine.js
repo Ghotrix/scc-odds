@@ -21,7 +21,7 @@ const FORMATS = {
 };
 const WHITE_ADV = 25, TB_GAMES = 4, TB_TARGET = 2.5;
 
-const SIMS = 40000, POLL = 15, BREAK_GAP = 90, MATCH_GAP = 45 * 60, QUIET_END = 20 * 60;
+const SIMS = 40000, POLL = 15, BREAK_GAP = 90, MATCH_GAP = 45 * 60, QUIET_END = 20 * 60, STOPPED = 2 * 3600;
 const RATING_K = 16, DEFAULT_RD = 35, LOOKBACK_MONTHS = 12;
 /* Strength model, fitted to 77 matches with 5+1, 3+1 and 1+1 segments (2024-2026; about half SCC, where
    refitting gives nearly the same values) using only what was known at kickoff.
@@ -327,6 +327,16 @@ function deriveState(games, p1, minutes) {
     break_likely: (segment === '5+1' || segment === '3+1') && r.length > 0 && !hadBreak && left <= 0.53 * minutes[segment] };
 }
 
+/* Is the match over although some 1+1 clock seems to be left? The clock is an estimate, so its last minute may
+   not bring another game. With more left, silence only means that Chess.com lists the games late: it has been
+   over 20 minutes between the last 3+1 game and the first 1+1 game listed. A match that really stopped early is
+   recognised after two hours. */
+function quietEnd(st, last, t) {
+  if (!last || st.winner !== null || st.segment !== '1+1' || st.score[0] === st.score[1]) return false;
+  const decided = st.segment_started && st.minutes_left < 1 && Math.abs(st.score[0] - st.score[1]) > 1;   // one game can't turn it
+  return t - last.end > (decided ? QUIET_END : STOPPED);
+}
+
 // ---------- ratings and prediction ----------
 function ratingsAt(k, games, players, stats) {
   const out = {};
@@ -459,8 +469,7 @@ async function build(q) {
 
   const curve = games.map((_, k) => predictAfter(games.slice(0, k)).p_win[0]);
   const st = deriveState(games, p1, minutes), ratings = ratingsFor(games.length), last = games[games.length - 1];
-  // Seconds may remain on the 1+1 clock without another game being started.
-  if (last && st.winner === null && st.segment === '1+1' && st.score[0] !== st.score[1] && now() - last.end > QUIET_END)
+  if (quietEnd(st, last, now()))
     Object.assign(st, { winner: st.score[1] > st.score[0] ? 1 : 0, status: 'finished', minutes_left: 0 });
   const prediction = predict(minutes, st, edgeAt(start, games, p1), paceAt(games));
   // Once it is over: after how many games the final score (before any tiebreak) was the likeliest one.
