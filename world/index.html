@@ -45,7 +45,7 @@ th.s,td.s{width:38px;padding:0}th.l:nth-child(2){width:38%}.star{border:0;backgr
 .more td{white-space:normal;text-align:left;padding:4px 8px 14px 38px;border:0;height:auto}.facts{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:13px;color:var(--ink2)}.facts b{color:var(--ink);font-weight:600}
 .path{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;font-size:13px}.path span{white-space:nowrap}
 .game{display:grid;grid-template-columns:minmax(0,1fr) 150px minmax(0,1fr);gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--grid)}.game>:last-child{text-align:right}.game>*{overflow-wrap:anywhere}.game.mine{font-weight:600}
-.mid{text-align:center;font-variant-numeric:tabular-nums}.mid strong{font-size:15px}.tri{display:flex;height:10px;border-radius:3px;overflow:hidden;border:1px solid var(--axis)}.tri i{display:block}.tri+span{font-size:12px;color:var(--ink2);font-weight:400}
+.mid{text-align:center;font-variant-numeric:tabular-nums}.mid strong{font-size:15px}.tri{display:flex;height:10px;border-radius:3px;overflow:hidden;border:1px solid var(--axis)}.tri i{display:block}.won{color:var(--up)}.lost{color:var(--down)}.odds{display:flex;justify-content:center;align-items:baseline;gap:10px;height:20px;line-height:20px;white-space:nowrap}.odds strong{font-size:14px}.tri+span,.odds span{font-size:12px;color:var(--ink2);font-weight:400}
 .bar{position:sticky;top:0;z-index:5;margin:-11px 0;height:6px;border-radius:3px;background:var(--grid);overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--p1);transition:width .15s linear}
 #bar:not([hidden])+#stale{margin-top:-16px}
 #stale{display:grid;gap:16px;grid-template-columns:minmax(0,1fr);transition:opacity .15s}#stale.stale{opacity:.45}
@@ -77,7 +77,7 @@ th.s,td.s{width:38px;padding:0}th.l:nth-child(2){width:38%}.star{border:0;backgr
   <table><thead><tr><th class="s"><span hidden>Follow</span></th><th class="l">Player</th><th>Points</th><th>Wins it</th><th id="c1">Top 3</th><th class="o" id="c2">Top 10</th><th class="o">Expected points</th></tr></thead><tbody id="rows"></tbody></table>
   <button class="wide" id="all"></button>
 </section>
-<section class="card" id="round" hidden><div class="head"><div><h2 id="rh"></h2><p class="sub" id="rs"></p></div><button id="done" hidden></button></div><p class="sub legend" id="tri" hidden><span>Chance, in %:</span><span><i style="background:var(--white)"></i>left player wins (White)</span><span><i style="background:var(--draw)"></i>draw</span><span><i style="background:var(--black)"></i>right player wins (Black)</span></p><div id="games" style="margin-top:8px"></div><button class="wide" id="allg"></button></section>
+<section class="card" id="round" hidden><div class="head"><div><h2 id="rh"></h2><p class="sub" id="rs"></p></div><button id="done" hidden></button></div><p class="sub legend" id="tri" hidden><span>Chance, in %:</span><span><i style="background:var(--white)"></i>left player wins (White)</span><span><i style="background:var(--draw)"></i>draw</span><span><i style="background:var(--black)"></i>right player wins (Black)</span></p><p class="sub legend" id="upsets" hidden><span id="un"></span><span class="won">▲ won</span><span class="lost">▼ lost</span></p><div id="games" style="margin-top:8px"></div><button class="wide" id="allg"></button></section>
 </div>
 <p class="foot" id="foot"></p>
 </main>
@@ -87,7 +87,8 @@ const Q=new URLSearchParams(location.search),EVENT=/^(rapid|blitz)20(25|26)$/.te
 const COLS=BLITZ?['In final','Top 4']:['Top 3','Top 10'];
 document.querySelectorAll('#tabs a').forEach(a=>{if(EVENT.startsWith(a.dataset.kind))a.setAttribute('aria-current','page')});$('#c1').textContent=COLS[0];$('#c2').textContent=COLS[1];
 if(BLITZ){$('#ratingWord').textContent='blitz';$('#sort option[value=rating]').textContent='By blitz rating'}
-const SHORT=15,BOARDS=8;
+const SHORT=15,BOARDS=8,UPSET=20;   // an upset: the winner had less than this chance, in %
+const upset=g=>g.res===1&&Math.round(g.white*100)<UPSET?1:g.res===0&&Math.round(g.black*100)<UPSET?-1:0;   // 1: White surprised, -1: Black did
 let D=null,open=null,all=false,allg=false,busy=false,again=false,hideDone=false,round=Q.has('round')?Math.max(0,parseInt(Q.get('round'))||0):null;
 try{hideDone=localStorage.getItem('world-hide-done')==='1'}catch(e){}
 const store={get(){try{return JSON.parse(localStorage.getItem('world-pins'))||[]}catch(e){return[]}},set(v){try{localStorage.setItem('world-pins',JSON.stringify(v))}catch(e){}}};
@@ -176,7 +177,7 @@ function table(){
   $('#all').textContent=all?'Show fewer':`Show all ${P.length} players`;
 }
 function games(){
-  const G=D.games,C=$('#round');C.hidden=!G.length&&!D.phase;$('#tri').hidden=!!D.phase;if(C.hidden)return;
+  const G=D.games,C=$('#round');C.hidden=!G.length&&!D.phase;$('#tri').hidden=!!D.phase;$('#upsets').hidden=true;if(C.hidden)return;
   if(D.phase){
     const R=$('#games');R.replaceChildren();$('#allg').hidden=$('#done').hidden=true;$('#rh').textContent=D.phase==='semi'?'Semifinals':'Final';
     $('#rs').textContent=D.expected?'Expected pairings, until Lichess publishes them: first plays fourth, second plays third.':D.matches.length?'Four games, then one sudden-death game if level. The bar shows who is likely to win the match.':'Waiting for Lichess to publish the pairings. First plays fourth, second plays third.';
@@ -190,11 +191,11 @@ function games(){
   const best=g=>Math.max(D.players[g.w].score,D.players[g.b].score),over=G.length-left,hiding=hideDone&&left>0,list=G.filter(g=>!hiding||g.res===null).sort((a,b)=>mine(b)-mine(a)||best(b)-best(a)||D.players[b.w].strength+D.players[b.b].strength-D.players[a.w].strength-D.players[a.b].strength);
   const R=$('#games');R.replaceChildren();
   (allg?list:list.slice(0,Math.max(BOARDS,list.filter(mine).length))).forEach(g=>{
-    const r=mk('div',null,'game'+(mine(g)?' mine':'')),m=mk('div',null,'mid'),name=k=>{const p=D.players[k],e=mk('div',p.name+' ');e.append(mk('small',pts(p.score),'sm'));return e};
-    if(g.res!==null)m.append(mk('strong',g.res===1?'1 – 0':g.res===0?'0 – 1':'½ – ½'));
+    const r=mk('div',null,'game'+(mine(g)?' mine':'')),m=mk('div',null,'mid'),u=upset(g),name=(k,side)=>{const p=D.players[k],e=mk('div',p.name+' ',u?(u===side?'won':'lost'):null);e.append(mk('small',pts(p.score),'sm'));if(u)e.append(u===side?'\u00a0▲':'\u00a0▼');return e};
     const t=mk('div',null,'tri');[[g.white,'--white'],[g.draw,'--draw'],[g.black,'--black']].forEach(([v,c])=>{const i=mk('i');i.style.cssText=`width:${v*100}%;background:var(${c})`;t.append(i)});
-    t.setAttribute('aria-hidden','true');m.append(t,mk('span',[g.white,g.draw,g.black].map(v=>Math.round(v*100)).join(' / ')));m.title='White wins / draw / Black wins, in %';
-    r.append(name(g.w),m,name(g.b));R.append(r)});
+    t.setAttribute('aria-hidden','true');const o=mk('div',null,'odds');if(g.res!==null)o.append(mk('strong',g.res===1?'1 – 0':g.res===0?'0 – 1':'½ – ½'));o.append(mk('span',[g.white,g.draw,g.black].map(v=>Math.round(v*100)).join(' / ')));m.append(t,o);m.title='White wins / draw / Black wins, in %';
+    r.append(name(g.w,1),m,name(g.b,-1));R.append(r)});
+  const n=G.filter(upset).length;$('#upsets').hidden=!n||hiding;$('#un').textContent=`${n} big upset${n>1?'s':''} (winner had under ${UPSET}%):`;
   $('#done').hidden=!over||!left;$('#done').textContent=`${hiding?'Show':'Hide'} finished (${over})`;
   $('#allg').hidden=list.length<=BOARDS;$('#allg').textContent=allg?'Show fewer':`Show all ${list.length} ${hiding?'unfinished ':''}games`;
 }
