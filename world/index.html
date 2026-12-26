@@ -136,13 +136,13 @@ function save(){store.set(pins);history.replaceState(null,'',url())}
 function toggle(id){pins=pins.includes(id)?pins.filter(x=>x!==id):[...pins,id].slice(-30);save();table();games()}
 
 function status(){
-  const g=D.games,left=g.filter(x=>x.res===null).length,total=D.info.rounds,S=$('#status'),N=$('#note');
+  const g=D.games,left=g.filter(x=>x.res===null).length,total=D.info.rounds,next=D.current===0&&D.info.live?D.info.starts:D.nextStart,waiting=left>0&&left===g.length&&!g.some(x=>x.started),S=$('#status'),N=$('#note');
   const tied=D.finished&&D.players.filter(p=>p.win>0).length>1,champ=D.finished&&!tied?D.players.find(p=>p.win===1):null;
   const ko=D.phase==='semi'?'Semifinals':'Final',over=D.matches&&D.matches.length&&D.matches.every(m=>m.winner>=0);
   S.textContent=champ?(BLITZ?`${champ.name} is the World Blitz Champion`:`${champ.name} wins with ${pts(champ.score)} points`):D.phase?(over?ko+' finished':D.matches.some(m=>m.begun)?ko+' under way':'Top four decided · semifinals next'):tied?'All rounds played · play-off for first place':D.current===0?(D.info.live?'Not started yet':'Before round 1')
-    :left===g.length&&!g.some(x=>x.started)?`Round ${D.current} of ${total} is about to start`:left?`Round ${D.current} of ${total} · ${g.length-left} of ${g.length} games finished`:`After round ${D.done} of ${total}`;
-  const next=D.current===0&&D.info.live?D.info.starts:D.nextStart;
-  N.textContent=D.info.live&&!D.finished&&!D.swissDone&&!left&&next?`Round ${D.done+1} starts ${clock(next)}, your time`:D.partial?'Some games are not covered by the broadcast, so the standings may have gaps.':'';
+    :waiting?(next-Date.now()>15*60e3?`After round ${D.done} of ${total} · round ${D.current} is paired`:`Round ${D.current} of ${total} is about to start`):left?`Round ${D.current} of ${total} · ${g.length-left} of ${g.length} games finished`:`After round ${D.done} of ${total}`;
+
+  N.textContent=D.info.live&&!D.finished&&!D.swissDone&&(!left||waiting&&next>Date.now())&&next?`Round ${D.done+1} starts ${clock(next)}, your time`:D.partial?'Some games are not covered by the broadcast, so the standings may have gaps.':'';
 }
 const sure=()=>BLITZ?D.swissDone:D.finished;                    // places can't change any more
 /* Players whose calculated strength is furthest from their official rating: the top 5% each way. Without recent
