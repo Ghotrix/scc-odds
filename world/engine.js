@@ -334,6 +334,14 @@ async function getEvent(name) {
   return ev;
 }
 
+/* Before the real pairings are out, Lichess may fill the next round with a copy of the one being played.
+   Nobody meets the same opponent twice in a Swiss, so such a copy shows by its repeated pairings. */
+function isCopy(ev, n, games) {
+  const pair = (a, b) => [a, b].map(p => (p && (p.fideId || p.name)) || '').sort().join('|'), met = new Set();
+  for (const part of ev.parts.values()) if (part.n < n) for (const g of part.games) met.add(pair(g.w, g.b));
+  return games.filter(g => met.has(pair(g.players[0], g.players[1]))).length > games.length / 10;
+}
+
 /* Fetch what changed since the last time. Finished rounds are asked for only once. */
 async function refresh(ev, progress) {
   if (!ev.info.live) return;
@@ -360,7 +368,10 @@ async function refresh(ev, progress) {
   let k = 0;
   for (const t of todo) {
     if (todo.length > 4) progress(++k, todo.length);
-    const saved = await kept(t.id), d = saved || await lichessRound(t.id), games = d.games || [];
+    let saved = await kept(t.id);
+    if (saved && isCopy(ev, t.n, saved.games || [])) saved = null;
+    const d = saved || await lichessRound(t.id), games = d.games || [];
+    if (isCopy(ev, t.n, games)) { ev.parts.delete(t.key); continue; }   // not paired yet
     const all = games.length > 0 && games.every(g => g.status in RESULT);
     ev.parts.set(t.key, { n: t.n, final: all && !!d.round.finished, games: games.map(g => ({
       w: g.players[0], b: g.players[1], res: g.status in RESULT ? RESULT[g.status] : null, started: !!g.lastMove, id: g.id, round: t.id })) });
@@ -443,7 +454,7 @@ async function build(q, progress = () => {}, report = () => {}) {
     memory.set(key, sim);
   }
   const champion = ko && ko.final ? decided(ko.final) : -1, finished = ko ? champion >= 0 : swissDone;
-  const next = ev.tours ? ev.tours[0].rounds.find(r => !r.finished && !r.ongoing && +(/\d+/.exec(r.name) || [0])[0] > st.done) : null;
+  const next = ev.tours ? ev.tours[0].rounds.find(r => !r.finished && (!r.ongoing || r.startsAt > now()) && +(/\d+/.exec(r.name) || [0])[0] > st.done) : null;
   return {
     info: { kind: ev.info.kind, title: ev.info.title, section: ev.info.section, place: ev.info.place, rounds: total, asOf: ev.info.asOf, since: new Date(ev.info.since).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }), live: !!ev.info.live, starts: ev.info.starts, stored: Object.keys(ev.info.results || {}).length + (ev.info.ko ? 2 : 0) },
     swissDone, expected, matches: swissDone && ko ? matches(ko, sim) : null, phase: !swissDone || !ko ? '' : ko.final ? 'final' : 'semi',
