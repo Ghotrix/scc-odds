@@ -329,7 +329,7 @@ async function getEvent(name) {
   if (events.has(name)) return events.get(name);
   const r = await fetch(name + '.json', { cache: 'no-cache' });
   if (!r.ok) throw new DataError('missing', r.status);
-  const info = await r.json(), ev = { info, parts: new Map(), ko: new Map(), koTour: null, koAt: 0, tours: null, toursAt: 0, ok: null };
+  const info = await r.json(), ev = { info, parts: new Map(), ko: new Map(), koTour: null, koAt: 0, tours: null, toursAt: 0, early: {}, ok: null };
   events.set(name, ev);
   return ev;
 }
@@ -350,6 +350,8 @@ async function refresh(ev, progress) {
     const t = [];
     for (const id of ev.info.tours) t.push(await lichess(id));
     ev.tours = t; ev.toursAt = now();
+    try { ev.early = (await (await fetch('pairings.json', { cache: 'no-cache' })).json())[ev.info.kind + ev.info.title.slice(-4)] || {}; }
+    catch (e) { /* optional: pairings from Chess-Results, which has them hours before Lichess */ }
   }
   const todo = [];
   ev.tours.forEach((t, k) => {
@@ -401,6 +403,9 @@ function assemble(ev, upTo) {
     if (!g.w || !g.b || !g.w.name || !g.b.name) continue;
     put(part.n, { w: who(g.w), b: who(g.b), res: g.res, started: g.started, url: `https://lichess.org/broadcast/-/-/${g.round}/${g.id}` });
   }
+  let next = 0; while (rounds[next]) next++;
+  const over = next > 0 && rounds[next - 1].every(g => g.res !== null);
+  if (over) for (const [w, b] of (ev.early || {})[next + 1] || []) put(next + 1, { w: who({ fideId: w }), b: who({ fideId: b }), res: null, started: false });
   const list = [];
   for (let r = 0; r < Math.min(rounds.length, upTo ?? Infinity); r++) { if (!rounds[r]) break; list.push(rounds[r]); }
   // Knockout games, as matches
