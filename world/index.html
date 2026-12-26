@@ -237,4 +237,7 @@ const due=()=>D&&D.info.live&&!D.finished&&Date.now()-last>(D.problem||Date.now(
 setInterval(()=>{if(!document.hidden&&due()){last=Date.now();load()}},5000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&due()){last=Date.now();load()}});
 last=Date.now();waitOn();load();
-</script></body></html>
+</script>
+<script data-goatcounter="https://ghotrix.goatcounter.com/count"
+        async src="//gc.zgo.at/count.js"></script>
+</body></html>
