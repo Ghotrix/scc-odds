@@ -319,6 +319,16 @@ setInterval(()=>{if(!document.hidden&&active)load()},15000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&active)load()});
 load();
 </script>
-<script data-goatcounter="https://ghotrix.goatcounter.com/count"
-        async src="//gc.zgo.at/count.js"></script>
+<script>
+// Visit counter (GoatCounter, no cookies). Sends a fixed page name, never the address: that can hold player names.
+window.goatcounter={no_onload:true};
+function visit(){
+  const g=window.goatcounter,data=g.get_data;
+  g.get_data=v=>({...data(v),q:''});
+  const count=()=>{if(document.hidden)return;document.removeEventListener('visibilitychange',count);
+    g.count({path:'scc',title:'SCC live odds',referrer:document.referrer.startsWith(location.origin)?'':document.referrer})};
+  document.addEventListener('visibilitychange',count);count();
+}
+</script>
+<script data-goatcounter="https://ghotrix.goatcounter.com/count" async src="https://gc.zgo.at/count.js" onload="visit()"></script>
 </body></html>
