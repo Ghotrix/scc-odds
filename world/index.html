@@ -36,6 +36,7 @@ td{padding:0 8px;height:42px;border-top:1px solid var(--grid);text-align:right;w
 td.l{white-space:normal;overflow-wrap:anywhere}td small,.sm{color:var(--ink2);font-size:12px}
 th.s,td.s{width:38px;padding:0}th.l:nth-child(2){width:38%}.star{border:0;background:none;font-size:18px;line-height:1;width:38px;height:40px;padding:0;color:var(--ink2)}.star.on{color:#e0a100}
 .name{border:0;background:none;padding:6px 0;text-align:left;font-weight:600}.name:hover{text-decoration:underline}
+.go{width:100%;border:0;background:none;padding:0;color:inherit;font-weight:inherit;text-align:inherit;overflow-wrap:anywhere}.go:hover span{text-decoration:underline}
 .win{display:grid;grid-template-columns:minmax(40px,110px) 58px;gap:8px;align-items:center;justify-content:end}.win i{display:block;height:10px;border-radius:0 3px 3px 0;background:var(--p1);min-width:1px}.win b{font-weight:600}
 .up td{background:var(--upbg)}.down td{background:var(--downbg)}td small.gap{display:block;padding-bottom:6px}.up .gap,.key .up{color:var(--up)}.down .gap,.key .down{color:var(--down)}
 .key{margin-top:10px}.key b{font-weight:600;padding:1px 6px;border-radius:4px;white-space:nowrap}.key .up{background:var(--upbg)}.key .down{background:var(--downbg)}
@@ -158,7 +159,7 @@ function detail(p,i){
   if(path.length){const w=mk('div',null,'path');path.forEach((g,k)=>w.append(mk('span',g?`${k+1}. ${g.s===null?'…':g.s===1?'won':g.s===0?'lost':'drew'} ${g.s===null?'vs':g.s===1?'against':g.s===0?'to':'with'} ${D.players[g.o].name}`:`${k+1}. no game`)));c.append(w)}
   r.append(c);return r}
 function row(p,i,max,mark){
-  const r=mk('tr',null,mark),on=pins.includes(p.id),a=mk('td',null,'s'),b=mk('button',on?'★':'☆','star'+(on?' on':''));
+  const r=mk('tr',null,mark);r.dataset.id=p.id;const on=pins.includes(p.id),a=mk('td',null,'s'),b=mk('button',on?'★':'☆','star'+(on?' on':''));
   b.setAttribute('aria-label',(on?'Stop following ':'Follow ')+p.name);b.setAttribute('aria-pressed',on);b.onclick=()=>toggle(p.id);a.append(b);
   const c=mk('td',null,'l'),n=mk('button',p.name,'name');n.setAttribute('aria-expanded',open===p.id);n.onclick=()=>{open=open===p.id?null:p.id;table()};
   c.append(n,' ',mk('small',[p.fed,D.done?'#'+p.place:'',p.active?'':'not playing'].filter(Boolean).join(' · ')));
@@ -173,9 +174,17 @@ function table(){
   T.replaceChildren();
   if(mine.length){T.append(group('You follow'));mine.forEach(add);T.append(group(by==='win'?'Favourites':by==='place'?'Standings':'Top rated'))}
   const rest=show.filter(([p])=>!pins.includes(p.id));rest.forEach(add);
+  const k=P.findIndex(([p])=>p.id===open);if(k>=0&&!T.querySelector('.more')){T.append(group(`Further down: ${k+1} of ${P.length}`));add(P[k])}   // an opened player outside the short list
   $('#key').hidden=!T.querySelector('.gap');
   $('#all').textContent=all?'Show fewer':`Show all ${P.length} players`;
 }
+/* From a name in the pairings to that player's row, opened. */
+function goTo(id){
+  open=id;table();const r=[...$('#rows').children].find(x=>x.dataset.id===String(id)),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  r.scrollIntoView({block:'center',behavior:calm?'auto':'smooth'});r.querySelector('.name').focus({preventScroll:true});
+  if(!calm)[...r.cells].forEach(c=>c.animate([{background:'var(--axis)'},{}],{duration:1600,delay:300,fill:'backwards'}))}
+/* A games-list cell holding the player's name and anything after it, as one button. */
+function link(p,...more){const e=mk('div'),b=mk('button',null,'go');b.title='Show in the list of players';b.append(mk('span',p.name),...more);b.onclick=()=>goTo(p.id);e.append(b);return e}
 function games(){
   const G=D.games,C=$('#round');C.hidden=!G.length&&!D.phase;$('#tri').hidden=!!D.phase;$('#upsets').hidden=true;if(C.hidden)return;
   if(D.phase){
@@ -184,14 +193,14 @@ function games(){
     D.matches.forEach(m=>{const a=D.players[m.a],b=D.players[m.b],won=m.winner>=0,p=won?+(m.winner===m.a):m.p,r=mk('div',null,'game'+(pins.includes(a.id)||pins.includes(b.id)?' mine':'')),c=mk('div',null,'mid'),t=mk('div',null,'tri');
       c.append(mk('strong',`${pts(m.x)} – ${pts(m.y)}`));[[p,'--p1'],[1-p,'--draw']].forEach(([v,k])=>{const i=mk('i');i.style.cssText=`width:${v*100}%;background:var(${k})`;t.append(i)});t.setAttribute('aria-hidden','true');
       c.append(t,mk('span',won?(m.sudden?'won in sudden death':'match won'):`${Math.round(p*100)}% / ${100-Math.round(p*100)}%`));
-      const name=(x,w)=>{const e=mk('div',x.name);if(w)e.style.fontWeight=700;return e};r.append(name(a,m.winner===m.a),c,name(b,m.winner===m.b));R.append(r)});
+      const name=(x,w)=>{const e=link(x);if(w)e.style.fontWeight=700;return e};r.append(name(a,m.winner===m.a),c,name(b,m.winner===m.b));R.append(r)});
     return}
   const left=G.filter(g=>g.res===null).length,mine=g=>pins.includes(D.players[g.w].id)||pins.includes(D.players[g.b].id);
   $('#rh').textContent='Round '+D.current;$('#rs').textContent=left?'Chances are from before the game; they don\'t follow the moves.':'Results, with the chances each player had going by strength';
   const best=g=>Math.max(D.players[g.w].score,D.players[g.b].score),over=G.length-left,hiding=hideDone&&left>0,list=G.filter(g=>!hiding||g.res===null).sort((a,b)=>mine(b)-mine(a)||best(b)-best(a)||D.players[b.w].strength+D.players[b.b].strength-D.players[a.w].strength-D.players[a.b].strength);
   const R=$('#games');R.replaceChildren();
   (allg?list:list.slice(0,Math.max(BOARDS,list.filter(mine).length))).forEach(g=>{
-    const r=mk('div',null,'game'+(mine(g)?' mine':'')),m=mk('div',null,'mid'),u=upset(g),name=(k,side)=>{const p=D.players[k],e=mk('div',p.name+' ',u?(u===side?'won':'lost'):null);e.append(mk('small',pts(p.score),'sm'));if(u)e.append(u===side?'\u00a0▲':'\u00a0▼');return e};
+    const r=mk('div',null,'game'+(mine(g)?' mine':'')),m=mk('div',null,'mid'),u=upset(g),name=(k,side)=>{const p=D.players[k],e=link(p,' ',mk('small',pts(p.score),'sm'),u?(u===side?'\u00a0▲':'\u00a0▼'):'');if(u)e.className=u===side?'won':'lost';return e};
     const t=mk('div',null,'tri');[[g.white,'--white'],[g.draw,'--draw'],[g.black,'--black']].forEach(([v,c])=>{const i=mk('i');i.style.cssText=`width:${v*100}%;background:var(${c})`;t.append(i)});
     t.setAttribute('aria-hidden','true');const o=mk('div',null,'odds');if(g.res!==null)o.append(mk('strong',g.res===1?'1 – 0':g.res===0?'0 – 1':'½ – ½'));o.append(mk('span',[g.white,g.draw,g.black].map(v=>Math.round(v*100)).join(' / ')));m.append(t,o);m.title='White wins / draw / Black wins, in %';
     r.append(name(g.w,1),m,name(g.b,-1));R.append(r)});
@@ -202,7 +211,10 @@ function games(){
 function render(){
   const I=D.info;document.title=I.title.replace('Championship ','')+' odds';$('#title').textContent=I.title;
   const W=$('#where');W.textContent=`${I.section} · ${I.place} · `;const a=mk('a',I.live?'Replay last year\'s':'Go to this year\'s');a.href=I.live?`?event=${I.kind}2025&round=0`:`?event=${I.kind}2026`;W.append(a);
+  // New results can re-sort the list: keep an opened player who is on screen where they were.
+  const spot=()=>$('#rows .more')?.previousElementSibling.getBoundingClientRect().top,was=spot();
   status();$('#main').hidden=false;table();games();
+  if(was>=0&&was<innerHeight){const y=spot();if(y!==undefined&&Math.abs(y-was)>1)scrollBy({top:y-was,behavior:'instant'})}
   $('#replay').hidden=I.live;if(!I.live){const s=$('#slide');s.max=I.stored;s.value=round;$('#slabel').textContent=cap(stage(round))}
   $('#foot').replaceChildren(`Chances come from simulating the rest of the event ${D.sims.toLocaleString('en')} times. Each player's strength is worked out from their classical rating and recent rapid and blitz results, up to ${new Date(I.asOf).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})}, and then from their games here. ${I.kind==='blitz'?'The knockout for the top four is included. ':''}Pairings of future rounds are approximate. A fan-made estimate, not affiliated with FIDE. Live results: `,Object.assign(mk('a','Lichess'),{href:'https://lichess.org/broadcast'}),'. Past games: ',Object.assign(mk('a','The Week in Chess'),{href:'https://theweekinchess.com/'}),'. ',Object.assign(mk('a','Speed Chess odds'),{href:'../'}),'.');
 }
