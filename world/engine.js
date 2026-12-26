@@ -267,7 +267,7 @@ function standings(st) {
 // ---------- data ----------
 class DataError extends Error { constructor(kind, code = null) { super(kind); this.kind = kind; this.code = code; } }
 let asked = 0, blocked = 0, quick = BURST;
-async function lichess(path) {
+async function lichess(path, as = 'json') {
   if (now() < blocked) throw new DataError('limited', 429);
   quick = Math.min(BURST, quick + (now() - asked) / SLOW);         // the allowance refills with time
   const wait = asked + (quick >= 1 ? FAST : SLOW) - now(); if (wait > 0) await sleep(wait);
@@ -277,7 +277,23 @@ async function lichess(path) {
   catch (e) { throw new DataError(navigator.onLine === false ? 'offline' : 'unreachable'); }
   if (r.status === 429) { blocked = now() + 65000; throw new DataError('limited', 429); }
   if (!r.ok) throw new DataError('server', r.status);
-  try { return await r.json(); } catch (e) { throw new DataError('server', r.status); }
+  try { return await r[as](); } catch (e) { throw new DataError('server', r.status); }
+}
+
+/* One round with its games. Lichess lets copies of a finished round be reused for half an hour, so a game that ended
+   last can look unfinished all that time. Its game file is never more than seconds old: take such results from there. */
+async function lichessRound(id) {
+  const d = await lichess('-/-/' + id), open = (d.games || []).filter(g => !(g.status in RESULT));
+  if (!d.round.finished || !open.length) return d;
+  try {
+    const found = new Map();
+    for (const game of (await lichess(`round/${id}.pgn?clocks=false&comments=false`, 'text')).split(/(?=\[Event ")/)) {
+      const url = /\[GameURL "[^"]*\/(\w+)"\]/.exec(game), res = /\[Result "([^"]+)"\]/.exec(game);
+      if (url && res) found.set(url[1], res[1].replace('1/2-1/2', '½-½'));
+    }
+    for (const g of open) if (found.get(g.id) in RESULT) g.status = found.get(g.id);
+  } catch (e) { /* the next look will do */ }
+  return d;
 }
 
 /* Finished rounds never change, so the browser keeps them. */
@@ -298,7 +314,7 @@ async function refreshKnockout(ev) {
     for (const r of list) {
       const old = ev.ko.get(r.id);
       if (old && old.final) continue;
-      const saved = await kept(r.id), d = saved || await lichess('-/-/' + r.id), over = !!d.round.finished;
+      const saved = await kept(r.id), d = saved || await lichessRound(r.id), over = !!d.round.finished;
       const games = (d.games || []).filter(g => g.players && g.players.every(p => p.fideId || p.name)).map(g => ({
         w: g.players[0], b: g.players[1], res: g.status in RESULT ? RESULT[g.status] : null, started: !!g.lastMove }));
       ev.ko.set(r.id, { phase, sudden: !/game/i.test(r.name) || /sudden|tie/i.test(r.name), final: over, games: over ? games.filter(g => g.res !== null) : games });
@@ -344,7 +360,7 @@ async function refresh(ev, progress) {
   let k = 0;
   for (const t of todo) {
     if (todo.length > 4) progress(++k, todo.length);
-    const saved = await kept(t.id), d = saved || await lichess('-/-/' + t.id), games = d.games || [];
+    const saved = await kept(t.id), d = saved || await lichessRound(t.id), games = d.games || [];
     const all = games.length > 0 && games.every(g => g.status in RESULT);
     ev.parts.set(t.key, { n: t.n, final: all && !!d.round.finished, games: games.map(g => ({
       w: g.players[0], b: g.players[1], res: g.status in RESULT ? RESULT[g.status] : null, started: !!g.lastMove, id: g.id, round: t.id })) });
