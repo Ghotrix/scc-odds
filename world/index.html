@@ -39,6 +39,7 @@ th.s,td.s{width:38px;padding:0}th.l:nth-child(2){width:38%}.star{border:0;backgr
 .win{display:grid;grid-template-columns:minmax(40px,110px) 58px;gap:8px;align-items:center;justify-content:end}.win i{display:block;height:10px;border-radius:0 3px 3px 0;background:var(--p1);min-width:1px}.win b{font-weight:600}
 .up td{background:var(--upbg)}.down td{background:var(--downbg)}td small.gap{display:block;padding-bottom:6px}.up .gap,.key .up{color:var(--up)}.down .gap,.key .down{color:var(--down)}
 .key{margin-top:10px}.key b{font-weight:600;padding:1px 6px;border-radius:4px;white-space:nowrap}.key .up{background:var(--upbg)}.key .down{background:var(--downbg)}
+.head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.head button{flex:none;font-size:13px;padding:4px 10px;white-space:nowrap}
 .legend{display:flex;flex-wrap:wrap;gap:2px 14px;margin-top:4px}.legend span{white-space:nowrap}.legend i{display:inline-block;width:10px;height:10px;margin-right:5px;border:1px solid var(--axis);border-radius:2px}
 .group td{height:auto;padding:12px 8px 4px;font-size:12px;color:var(--ink2);text-align:left;border:0}
 .more td{white-space:normal;text-align:left;padding:4px 8px 14px 38px;border:0;height:auto}.facts{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:13px;color:var(--ink2)}.facts b{color:var(--ink);font-weight:600}
@@ -76,7 +77,7 @@ th.s,td.s{width:38px;padding:0}th.l:nth-child(2){width:38%}.star{border:0;backgr
   <table><thead><tr><th class="s"><span hidden>Follow</span></th><th class="l">Player</th><th>Points</th><th>Wins it</th><th id="c1">Top 3</th><th class="o" id="c2">Top 10</th><th class="o">Expected points</th></tr></thead><tbody id="rows"></tbody></table>
   <button class="wide" id="all"></button>
 </section>
-<section class="card" id="round" hidden><h2 id="rh"></h2><p class="sub" id="rs"></p><p class="sub legend" id="tri" hidden><span>Chance, in %:</span><span><i style="background:var(--white)"></i>left player wins (White)</span><span><i style="background:var(--draw)"></i>draw</span><span><i style="background:var(--black)"></i>right player wins (Black)</span></p><div id="games" style="margin-top:8px"></div><button class="wide" id="allg"></button></section>
+<section class="card" id="round" hidden><div class="head"><div><h2 id="rh"></h2><p class="sub" id="rs"></p></div><button id="done" hidden></button></div><p class="sub legend" id="tri" hidden><span>Chance, in %:</span><span><i style="background:var(--white)"></i>left player wins (White)</span><span><i style="background:var(--draw)"></i>draw</span><span><i style="background:var(--black)"></i>right player wins (Black)</span></p><div id="games" style="margin-top:8px"></div><button class="wide" id="allg"></button></section>
 </div>
 <p class="foot" id="foot"></p>
 </main>
@@ -87,7 +88,8 @@ const COLS=BLITZ?['In final','Top 4']:['Top 3','Top 10'];
 document.querySelectorAll('#tabs a').forEach(a=>{if(EVENT.startsWith(a.dataset.kind))a.setAttribute('aria-current','page')});$('#c1').textContent=COLS[0];$('#c2').textContent=COLS[1];
 if(BLITZ){$('#ratingWord').textContent='blitz';$('#sort option[value=rating]').textContent='By blitz rating'}
 const SHORT=15,BOARDS=8;
-let D=null,open=null,all=false,allg=false,busy=false,again=false,round=Q.has('round')?Math.max(0,parseInt(Q.get('round'))||0):null;
+let D=null,open=null,all=false,allg=false,busy=false,again=false,hideDone=false,round=Q.has('round')?Math.max(0,parseInt(Q.get('round'))||0):null;
+try{hideDone=localStorage.getItem('world-hide-done')==='1'}catch(e){}
 const store={get(){try{return JSON.parse(localStorage.getItem('world-pins'))||[]}catch(e){return[]}},set(v){try{localStorage.setItem('world-pins',JSON.stringify(v))}catch(e){}}};
 let pins=(Q.get('follow')?Q.get('follow').split(',').map(x=>+x||x):store.get()).slice(0,30);
 const worker=new Worker('engine.js'),waiting=new Map();let nextId=0;
@@ -176,7 +178,7 @@ function table(){
 function games(){
   const G=D.games,C=$('#round');C.hidden=!G.length&&!D.phase;$('#tri').hidden=!!D.phase;if(C.hidden)return;
   if(D.phase){
-    const R=$('#games');R.replaceChildren();$('#allg').hidden=true;$('#rh').textContent=D.phase==='semi'?'Semifinals':'Final';
+    const R=$('#games');R.replaceChildren();$('#allg').hidden=$('#done').hidden=true;$('#rh').textContent=D.phase==='semi'?'Semifinals':'Final';
     $('#rs').textContent=D.expected?'Expected pairings, until Lichess publishes them: first plays fourth, second plays third.':D.matches.length?'Four games, then one sudden-death game if level. The bar shows who is likely to win the match.':'Waiting for Lichess to publish the pairings. First plays fourth, second plays third.';
     D.matches.forEach(m=>{const a=D.players[m.a],b=D.players[m.b],won=m.winner>=0,p=won?+(m.winner===m.a):m.p,r=mk('div',null,'game'+(pins.includes(a.id)||pins.includes(b.id)?' mine':'')),c=mk('div',null,'mid'),t=mk('div',null,'tri');
       c.append(mk('strong',`${pts(m.x)} – ${pts(m.y)}`));[[p,'--p1'],[1-p,'--draw']].forEach(([v,k])=>{const i=mk('i');i.style.cssText=`width:${v*100}%;background:var(${k})`;t.append(i)});t.setAttribute('aria-hidden','true');
@@ -185,7 +187,7 @@ function games(){
     return}
   const left=G.filter(g=>g.res===null).length,mine=g=>pins.includes(D.players[g.w].id)||pins.includes(D.players[g.b].id);
   $('#rh').textContent='Round '+D.current;$('#rs').textContent=left?'Chances are from before the game; they don\'t follow the moves.':'Results, with the chances each player had going by strength';
-  const best=g=>Math.max(D.players[g.w].score,D.players[g.b].score),list=G.slice().sort((a,b)=>mine(b)-mine(a)||best(b)-best(a)||D.players[b.w].strength+D.players[b.b].strength-D.players[a.w].strength-D.players[a.b].strength);
+  const best=g=>Math.max(D.players[g.w].score,D.players[g.b].score),over=G.length-left,hiding=hideDone&&left>0,list=G.filter(g=>!hiding||g.res===null).sort((a,b)=>mine(b)-mine(a)||best(b)-best(a)||D.players[b.w].strength+D.players[b.b].strength-D.players[a.w].strength-D.players[a.b].strength);
   const R=$('#games');R.replaceChildren();
   (allg?list:list.slice(0,Math.max(BOARDS,list.filter(mine).length))).forEach(g=>{
     const r=mk('div',null,'game'+(mine(g)?' mine':'')),m=mk('div',null,'mid'),name=k=>{const p=D.players[k],e=mk('div',p.name+' ');e.append(mk('small',pts(p.score),'sm'));return e};
@@ -193,7 +195,8 @@ function games(){
     const t=mk('div',null,'tri');[[g.white,'--white'],[g.draw,'--draw'],[g.black,'--black']].forEach(([v,c])=>{const i=mk('i');i.style.cssText=`width:${v*100}%;background:var(${c})`;t.append(i)});
     t.setAttribute('aria-hidden','true');m.append(t,mk('span',[g.white,g.draw,g.black].map(v=>Math.round(v*100)).join(' / ')));m.title='White wins / draw / Black wins, in %';
     r.append(name(g.w),m,name(g.b));R.append(r)});
-  $('#allg').hidden=G.length<=BOARDS;$('#allg').textContent=allg?'Show fewer':`Show all ${G.length} games`;
+  $('#done').hidden=!over||!left;$('#done').textContent=`${hiding?'Show':'Hide'} finished (${over})`;
+  $('#allg').hidden=list.length<=BOARDS;$('#allg').textContent=allg?'Show fewer':`Show all ${list.length} ${hiding?'unfinished ':''}games`;
 }
 function render(){
   const I=D.info;document.title=I.title.replace('Championship ','')+' odds';$('#title').textContent=I.title;
@@ -203,6 +206,7 @@ function render(){
   $('#foot').replaceChildren(`Chances come from simulating the rest of the event ${D.sims.toLocaleString('en')} times. Each player's strength is worked out from their classical rating and recent rapid and blitz results, up to ${new Date(I.asOf).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})}, and then from their games here. ${I.kind==='blitz'?'The knockout for the top four is included. ':''}Pairings of future rounds are approximate. A fan-made estimate, not affiliated with FIDE. Live results: `,Object.assign(mk('a','Lichess'),{href:'https://lichess.org/broadcast'}),'. Past games: ',Object.assign(mk('a','The Week in Chess'),{href:'https://theweekinchess.com/'}),'. ',Object.assign(mk('a','Speed Chess odds'),{href:'../'}),'.');
 }
 $('#sort').onchange=()=>table();$('#all').onclick=()=>{all=!all;table()};$('#allg').onclick=()=>{allg=!allg;games()};
+$('#done').onclick=()=>{hideDone=!hideDone;try{localStorage.setItem('world-hide-done',hideDone?'1':'0')}catch(e){}games()};
 $('#slide').oninput=e=>{round=+e.target.value;$('#slabel').textContent=cap(stage(round))};$('#slide').onchange=()=>{save();waitOn();load()};
 $('#q').oninput=()=>{const t=plain($('#q').value.trim()).split(/[\s,]+/).filter(Boolean),H=$('#hits');H.replaceChildren();if(!D||!t.length){H.hidden=true;return}
   const hit=D.players.filter(p=>{const s=plain(p.name);return t.every(x=>s.includes(x))}).slice(0,7);
