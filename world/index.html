@@ -120,7 +120,8 @@ function trouble(p){
     unreachable:['Lichess is not responding','If other websites open normally for you, the problem is on Lichess\'s side.'],
     offline:['You seem to be offline','Check your Wi-Fi or mobile data.'],
     missing:['The player list could not be loaded','Reload the page to try again.']},[h,w]=M[p.kind]||['Something went wrong','Reload the page to try again.'];
-  T.replaceChildren(mk('strong','⚠ '+h),mk('p',w),mk('p',D&&D.info.live?(p.since?'The numbers below are from '+clock(p.since)+'. ':'Results since the last saved round may be missing below. ')+'This page keeps trying by itself.':'','sub'));
+  const cr=D&&D.backup?'Results are coming from Chess-Results instead, last copied '+clock(Date.parse(D.backup))+'. They arrive in batches about every 10 minutes, and games in progress aren\'t shown. ':'';
+  T.replaceChildren(mk('strong','⚠ '+h),mk('p',w),mk('p',D&&D.info.live?(cr||(p.since?'The numbers below are from '+clock(p.since)+'. ':'Results since the last saved round may be missing below. '))+'This page keeps trying by itself.':'','sub'));
 }
 async function load(){
   if(busy){again=true;return}busy=true;

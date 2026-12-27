@@ -1,0 +1,30 @@
+# Copies World Rapid and Blitz pairings and results from Chess-Results to results.json on the "data" branch, which
+# the World page reads when Lichess fails or lags. Outside the event days the script does nothing.
+name: Chess-Results backup
+on:
+  schedule:
+    - cron: '*/10 * * * *'    # GitHub often starts these a few minutes late
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: chess-results
+  cancel-in-progress: false
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get the current copy
+        run: |
+          git fetch --depth=1 origin data && git show origin/data:results.json > results.json || echo '{}' > results.json
+      - name: Read Chess-Results
+        run: node .github/scripts/chess-results.mjs results.json
+      - name: Publish if changed
+        run: |
+          if git show origin/data:results.json 2>/dev/null | cmp -s - results.json; then echo 'nothing new'; exit 0; fi
+          mkdir /tmp/data && cp results.json /tmp/data/ && cd /tmp/data
+          git init -q -b data && git add results.json
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Chess-Results copy'
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" data

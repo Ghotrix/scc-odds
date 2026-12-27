@@ -10,6 +10,8 @@ const MODEL = {
 let WHITE_ADV, D_TABLE;
 const SIMS = 10000, TIME_LIMIT = 6000;      // simulations, and the most milliseconds to spend on them
 const API = 'https://lichess.org/api/broadcast/';
+// Backup when Lichess fails or lags: Chess-Results pairings and results, copied by a GitHub Action every ~10 minutes.
+const BACKUP = 'https://raw.githubusercontent.com/Ghotrix/scc-odds/data/results.json', BACKUP_EVERY = 120000;
 const BURST = 7, FAST = 350, SLOW = 3000;   // Lichess refuses more than about ten quick requests: a few fast, then one per 3 s
 const RESULT = { '1-0': 1, '0-1': 0, '½-½': 0.5, '1/2-1/2': 0.5 };
 
@@ -329,7 +331,7 @@ async function getEvent(name) {
   if (events.has(name)) return events.get(name);
   const r = await fetch(name + '.json', { cache: 'no-cache' });
   if (!r.ok) throw new DataError('missing', r.status);
-  const info = await r.json(), ev = { info, parts: new Map(), ko: new Map(), koTour: null, koAt: 0, tours: null, toursAt: 0, early: {}, ok: null };
+  const info = await r.json(), ev = { info, parts: new Map(), ko: new Map(), koTour: null, koAt: 0, tours: null, toursAt: 0, early: {}, backup: null, backupAt: 0, ok: null };
   events.set(name, ev);
   return ev;
 }
@@ -384,6 +386,16 @@ async function refresh(ev, progress) {
   ev.ok = now();
 }
 
+/* The Chess-Results copy of this event, if any; it never stops the page from working. */
+async function refreshBackup(ev) {
+  if (!ev.info.live || now() - ev.backupAt < BACKUP_EVERY) return;
+  ev.backupAt = now();
+  try {
+    const r = await fetch(BACKUP, { signal: AbortSignal.timeout(15000) });
+    if (r.ok) ev.backup = (await r.json())[ev.info.kind + ev.info.title.slice(-4)] || ev.backup;
+  } catch (e) { /* keep the last copy */ }
+}
+
 /* Players and rounds in the form the simulator wants. Late entrants are added as they appear. */
 function assemble(ev, upTo) {
   const players = ev.info.players.map(p => ({ ...p })), index = new Map(players.map((p, i) => [p.id, i])), rounds = [];
@@ -402,6 +414,23 @@ function assemble(ev, upTo) {
   for (const part of ev.parts.values()) if (whole(part.n)) for (const g of part.games) {
     if (!g.w || !g.b || !g.w.name || !g.b.name) continue;
     put(part.n, { w: who(g.w), b: who(g.b), res: g.res, started: g.started, url: `https://lichess.org/broadcast/-/-/${g.round}/${g.id}` });
+  }
+  // Chess-Results fills what Lichess doesn't have: whole rounds, and results of games that look unfinished there.
+  let backup = null;
+  const B = ev.backup, info = id => { const p = B.players[id] || []; return { fideId: +id, name: p[0], rating: p[1], title: p[2], fed: p[3] }; };
+  if (B) for (const [n, games] of Object.entries(B.rounds)) {
+    if (!rounds[n - 1]) {
+      for (const [w, b, res] of games) put(+n, { w: who(info(w)), b: who(info(b)), res, started: res !== null });
+      backup = B.updated;
+      continue;
+    }
+    const found = new Map(games.map(([w, b, res]) => [w + '|' + b, res]));
+    for (const g of rounds[n - 1]) {
+      if (g.res !== null) continue;
+      const [w, b] = [players[g.w].id, players[g.b].id], res = found.get(w + '|' + b) ?? found.get(b + '|' + w);
+      if (res == null) continue;
+      g.res = found.has(w + '|' + b) ? res : 1 - res; g.started = true; backup = B.updated;
+    }
   }
   let next = 0; while (rounds[next]) next++;
   const over = next > 0 && rounds[next - 1].every(g => g.res !== null);
@@ -423,7 +452,7 @@ function assemble(ev, upTo) {
     }
     if (ko.semis.length !== 2) ko.semis = [];
   }
-  return { players, rounds: list, ko };
+  return { players, rounds: list, ko, backup };
 }
 
 /* The knockout matches of the current phase, with each side's chance of winning the match. */
@@ -442,8 +471,9 @@ async function build(q, progress = () => {}, report = () => {}) {
   let problem = null;
   try { await refresh(ev, progress); }
   catch (e) { if (!(e instanceof DataError)) throw e; problem = { kind: e.kind, code: e.code, since: ev.ok }; }
+  await refreshBackup(ev);
   configure(ev.info.kind);
-  const { players, rounds, ko } = assemble(ev, q.round), total = ev.info.rounds, st = buildState(players, rounds, total);
+  const { players, rounds, ko, backup } = assemble(ev, q.round), total = ev.info.rounds, st = buildState(players, rounds, total);
   st.ko = ko;
   const place = standings(st), swissDone = st.done === total;
   let expected = false;
@@ -463,7 +493,7 @@ async function build(q, progress = () => {}, report = () => {}) {
   return {
     info: { kind: ev.info.kind, title: ev.info.title, section: ev.info.section, place: ev.info.place, rounds: total, asOf: ev.info.asOf, since: new Date(ev.info.since).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }), live: !!ev.info.live, starts: ev.info.starts, stored: Object.keys(ev.info.results || {}).length + (ev.info.ko ? 2 : 0) },
     swissDone, expected, matches: swissDone && ko ? matches(ko, sim) : null, phase: !swissDone || !ko ? '' : ko.final ? 'final' : 'semi',
-    done: st.done, current: st.current, finished, partial: st.partial, problem, now: now(), nextStart: next ? next.startsAt : null,
+    done: st.done, current: st.current, finished, partial: st.partial, problem, backup, now: now(), nextStart: next ? next.startsAt : null,
     sims: sim.sims, ms: sim.ms, winning: sim.winning,
     players: players.map((p, i) => ({ id: p.id, name: p.name, title: p.title, fed: p.fed, rating: p.rating, games: p.games, active: !!st.active[i], place: place[i],
       score: st.score[i], played: st.played[i], win: sim.win[i], top3: sim.top3[i], top10: sim.top10[i], expected: sim.expected[i], strength: sim.strength[i] })),
