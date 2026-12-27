@@ -3,7 +3,7 @@
 name: Chess-Results backup
 on:
   schedule:
-    - cron: '*/10 * * * *'    # GitHub often starts these a few minutes late
+    - cron: '7-59/10 * * * *'   # off the top of the hour, when GitHub delays scheduled runs the most
   workflow_dispatch:
 permissions:
   contents: write
