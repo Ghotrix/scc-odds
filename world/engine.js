@@ -22,12 +22,13 @@ const K = Math.LN10 / 400;
 
 // Lookup tables: the simulation asks for these millions of times.
 const P_TABLE = Float32Array.from({ length: 2401 }, (_, i) => logistic((i - 1200) * K));
+const drawTable = ({ base, slope, centre }) => Float32Array.from({ length: 1601 }, (_, i) => logistic(base + slope * (i + 1600 - centre) / 100));
 function configure(kind) {
-  const { white, draw } = MODEL[kind];
-  WHITE_ADV = white;
-  D_TABLE = Float32Array.from({ length: 1601 }, (_, i) => logistic(draw.base + draw.slope * (i + 1600 - draw.centre) / 100));
+  WHITE_ADV = MODEL[kind].white;
+  D_TABLE = drawTable(MODEL[kind].draw);
 }
 configure('rapid');
+const BLITZ_D = drawTable(MODEL.blitz.draw);   // the Rapid's play-off is played at blitz
 /* Expected score and draw chance for White, given both strengths. */
 function chances(white, black) {
   const p = P_TABLE[Math.max(0, Math.min(2400, Math.round(white - black + WHITE_ADV) + 1200))];
@@ -35,11 +36,11 @@ function chances(white, black) {
     1.98 * Math.min(p, 1 - p));
   return [p, d];
 }
-/* White's points in one simulated game. */
-function play(white, black) {
-  const i = Math.max(0, Math.min(2400, Math.round(white - black + WHITE_ADV) + 1200)), p = P_TABLE[i];
+/* White's points in one simulated game; the play-off passes blitz settings. */
+function play(white, black, adv = WHITE_ADV, table = D_TABLE) {
+  const i = Math.max(0, Math.min(2400, Math.round(white - black + adv) + 1200)), p = P_TABLE[i];
   const j = Math.max(0, Math.min(1600, Math.round((white + black) / 2) - 1600));
-  const d = Math.min(4 * p * (1 - p) * D_TABLE[j], 1.98 * Math.min(p, 1 - p)), u = Math.random();
+  const d = Math.min(4 * p * (1 - p) * table[j], 1.98 * Math.min(p, 1 - p)), u = Math.random();
   return u < p - d / 2 ? 1 : u < p + d / 2 ? 0.5 : 0;
 }
 let spare = null;
@@ -122,11 +123,13 @@ function buchholz(i, opp, score, total, rounds) {
   return rounds ? [sum - low, sum] : [0, 0];
 }
 
-/* Play-off for first place: two players play 2 games and then sudden death; more play a sudden-death knockout. */
-function playoff(tied, theta) {
-  const sudden = (a, b) => Math.random() < P_TABLE[Math.max(0, Math.min(2400, Math.round(theta[a] - theta[b]) + 1200))];
+/* Rapid play-off for first place, at blitz with blitz strengths: two players play 2 games and then sudden death;
+   more play a sudden-death knockout. blitz[i]: how much stronger player i is at blitz than at rapid. */
+function playoff(tied, theta, blitz) {
+  const t = i => theta[i] + blitz[i], adv = MODEL.blitz.white;
+  const sudden = (a, b) => Math.random() < P_TABLE[Math.max(0, Math.min(2400, Math.round(t(a) - t(b)) + 1200))];
   if (tied.length === 2) {
-    const [a, b] = tied, x = play(theta[a], theta[b]) + 1 - play(theta[b], theta[a]);
+    const [a, b] = tied, x = play(t(a), t(b), adv, BLITZ_D) + 1 - play(t(b), t(a), adv, BLITZ_D);
     return x > 1 ? a : x < 1 ? b : sudden(a, b) ? a : b;
   }
   let size = 1; while (size < tied.length) size *= 2;
@@ -172,6 +175,7 @@ function knockout(four, ko, theta) {
 function simulate(players, st, sims = SIMS, limit = TIME_LIMIT, report = () => {}) {
   const { n, total, ko } = st, { mean, sd } = update(players, ko ? st.games.concat(ko.played) : st.games);
   const win = new Float64Array(n), top3 = new Float64Array(n), top10 = new Float64Array(n), sum = new Float64Array(n);
+  const blitz = Float64Array.from(players, p => p.blitz || 0);
   const theta = new Float64Array(n), score = new Float64Array(n), colour = new Int8Array(n), last = new Int8Array(n);
   const bye = new Uint8Array(n), opp = new Int16Array(n * total), met = new Uint8Array(n * n);
   const buckets = Array.from({ length: 2 * total + 1 }, () => []), used = new Uint8Array(n), winners = new Float64Array(2 * total + 1);
@@ -248,7 +252,7 @@ function simulate(players, st, sims = SIMS, limit = TIME_LIMIT, report = () => {
       continue;
     }
     const tied = order.filter(i => score[i] === score[order[0]]);
-    const champion = tied.length === 1 ? tied[0] : playoff(tied, theta);
+    const champion = tied.length === 1 ? tied[0] : playoff(tied, theta, blitz);
     win[champion]++; top3[champion]++; top10[champion]++;
     let place = 1;
     for (const i of order) { if (i === champion) continue; place++; if (place <= 3) top3[i]++; if (place <= 10) top10[i]++; else break; }
@@ -331,7 +335,12 @@ async function getEvent(name) {
   if (events.has(name)) return events.get(name);
   const r = await fetch(name + '.json', { cache: 'no-cache' });
   if (!r.ok) throw new DataError('missing', r.status);
-  const info = await r.json(), ev = { info, parts: new Map(), ko: new Map(), koTour: null, koAt: 0, tours: null, toursAt: 0, early: {}, backup: null, backupAt: 0, ok: null };
+  const info = await r.json();
+  if (info.kind === 'rapid') try {                 // blitz strengths for a play-off; without them it uses the rapid ones
+    const b = await fetch(name.replace('rapid', 'blitz') + '.json');
+    if (b.ok) info.blitz = Object.fromEntries((await b.json()).players.map(p => [p.id, p.s]));
+  } catch (e) { /* optional */ }
+  const ev = { info, parts: new Map(), ko: new Map(), koTour: null, koAt: 0, tours: null, toursAt: 0, early: {}, backup: null, backupAt: 0, ok: null };
   events.set(name, ev);
   return ev;
 }
@@ -398,7 +407,7 @@ async function refreshBackup(ev) {
 
 /* Players and rounds in the form the simulator wants. Late entrants are added as they appear. */
 function assemble(ev, upTo) {
-  const players = ev.info.players.map(p => ({ ...p })), index = new Map(players.map((p, i) => [p.id, i])), rounds = [];
+  const B0 = ev.info.blitz || {}, players = ev.info.players.map(p => ({ ...p, blitz: p.id in B0 ? B0[p.id] - p.s : 0 })), index = new Map(players.map((p, i) => [p.id, i])), rounds = [];
   const [base, slope] = ev.info.fallback;
   const who = p => {
     const id = p.fideId || 'name:' + p.name;
