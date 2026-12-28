@@ -474,8 +474,23 @@ function matches(ko, sim) {
   });
 }
 
+/* Chances to win as they stood after round r, for the chart: a smaller simulation, one round per request so the
+   page's own updates never wait long. Only players with some chance are listed. */
+const HISTORY_SIMS = 2000, HISTORY_LIMIT = 1500;
+async function history(q) {
+  const ev = await getEvent(q.event);
+  configure(ev.info.kind);
+  const { players, rounds, ko } = assemble(ev, q.history), st = buildState(players, rounds, ev.info.rounds);
+  if (st.done < q.history || st.pending.length) return { r: q.history, win: null };   // not finished yet
+  st.ko = ko;
+  const sim = simulate(players, st, HISTORY_SIMS, HISTORY_LIMIT), win = {};
+  players.forEach((p, i) => { if (sim.win[i] >= 0.0005) win[p.id] = +sim.win[i].toFixed(4); });
+  return { r: q.history, win, sims: sim.sims };
+}
+
 const memory = new Map();
 async function build(q, progress = () => {}, report = () => {}) {
+  if (q.history != null) return history(q);
   const ev = await getEvent(q.event);
   let problem = null;
   try { await refresh(ev, progress); }

@@ -13,8 +13,8 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <style>
-:root{color-scheme:light;--page:#f9f9f9;--card:#fff;--ink:#191919;--ink2:#666;--grid:#e7e7e7;--axis:#c2c2c2;--ring:rgba(11,11,11,.1);--p1:#257de0;--white:#f4f4f4;--black:#3a3a3a;--draw:#a9a9a9;--up:#0b7a53;--upbg:rgba(11,122,83,.1);--down:#b04a00;--downbg:rgba(176,74,0,.1)}
-@media (prefers-color-scheme:dark){:root{color-scheme:dark;--page:#0b0b0b;--card:#191919;--ink:#efefef;--ink2:#9c9c9c;--grid:#303030;--axis:#474747;--ring:rgba(255,255,255,.1);--p1:#338ced;--white:#e8e8e8;--black:#050505;--draw:#6b6b6b;--up:#4fc792;--upbg:rgba(79,199,146,.13);--down:#f29a55;--downbg:rgba(242,154,85,.13)}}
+:root{--c1:#257de0;--c2:#f47230;--c3:#00b894;--c4:#f2a600;--c5:#ee7fac;--c6:#008a17;--c7:#6a4ce2;--c8:#ec4647;color-scheme:light;--page:#f9f9f9;--card:#fff;--ink:#191919;--ink2:#666;--grid:#e7e7e7;--axis:#c2c2c2;--ring:rgba(11,11,11,.1);--p1:#257de0;--white:#f4f4f4;--black:#3a3a3a;--draw:#a9a9a9;--up:#0b7a53;--upbg:rgba(11,122,83,.1);--down:#b04a00;--downbg:rgba(176,74,0,.1)}
+@media (prefers-color-scheme:dark){:root{--c1:#338ced;--c2:#e76624;--c3:#00a888;--c4:#d28e05;--c5:#e24d8b;--c6:#0aac23;--c7:#9887ef;--c8:#eb6263;color-scheme:dark;--page:#0b0b0b;--card:#191919;--ink:#efefef;--ink2:#9c9c9c;--grid:#303030;--axis:#474747;--ring:rgba(255,255,255,.1);--p1:#338ced;--white:#e8e8e8;--black:#050505;--draw:#6b6b6b;--up:#4fc792;--upbg:rgba(79,199,146,.13);--down:#f29a55;--downbg:rgba(242,154,85,.13)}}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--page);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
 main{max-width:920px;margin:0 auto;padding:20px 16px 48px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
@@ -52,6 +52,13 @@ th.s,td.s{width:38px;padding:0}th.l:nth-child(2){width:38%}.star{border:0;backgr
 #stale{display:grid;gap:16px;grid-template-columns:minmax(0,1fr);transition:opacity .15s}#stale.stale{opacity:.45}
 .foot{color:var(--ink2);font-size:13px;margin:0}.wide{width:100%;margin-top:12px}
 #slide{flex:1 1 180px;accent-color:var(--p1);padding:0}
+#trend .legend i{border:0;border-radius:2px;height:3px;width:14px;vertical-align:middle}
+.plot{position:relative;margin-top:8px;touch-action:pan-y}.plot svg{display:block;width:100%;height:auto;overflow:visible}
+.plot text{font-size:11px;fill:var(--ink2);font-variant-numeric:tabular-nums}.plot .grid{stroke:var(--grid)}.plot .axis{stroke:var(--axis)}
+.plot .line{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.plot .dot{stroke:var(--card);stroke-width:2}.plot .cross{stroke:var(--ink2);stroke-dasharray:3 3}
+.tip{position:absolute;top:0;pointer-events:none;background:var(--card);border:1px solid var(--axis);border-radius:8px;padding:6px 10px;font-size:13px;box-shadow:0 2px 8px var(--ring);white-space:nowrap;z-index:3}
+.tip div{display:flex;gap:10px;justify-content:space-between}.tip i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}.tip b{font-weight:600}
+#trend details{margin-top:8px;font-size:13px}#trend summary{cursor:pointer;color:var(--ink2)}#trend td,#trend th{height:30px}
 @media(max-width:620px){.o{display:none}.card{padding:14px 10px}.win{grid-template-columns:58px}.win i{display:none}td,th{padding-left:5px;padding-right:5px}.more td{padding-left:8px}.game{grid-template-columns:minmax(0,1fr) 104px minmax(0,1fr);gap:8px;font-size:14px}}
 </style>
 </head>
@@ -78,6 +85,7 @@ th.s,td.s{width:38px;padding:0}th.l:nth-child(2){width:38%}.star{border:0;backgr
   <table><thead><tr><th class="s"><span hidden>Follow</span></th><th class="l">Player</th><th>Points</th><th>Wins it</th><th id="c1">Top 3</th><th class="o" id="c2">Top 10</th><th class="o">Expected points</th></tr></thead><tbody id="rows"></tbody></table>
   <button class="wide" id="all"></button>
 </section>
+<section class="card" id="trend" hidden><h2>Chances of winning, round by round</h2><p class="sub" id="ts"></p><p class="sub legend" id="tl"></p><div class="plot" id="plot"></div><details><summary>Show as a table</summary><div style="overflow-x:auto"><table id="tt"></table></div></details></section>
 <section class="card" id="round" hidden><div class="head"><div><h2 id="rh"></h2><p class="sub" id="rs"></p></div><button id="done" hidden></button></div><p class="sub legend" id="tri" hidden><span>Chance, in %:</span><span><i style="background:var(--white)"></i>left player wins (White)</span><span><i style="background:var(--draw)"></i>draw</span><span><i style="background:var(--black)"></i>right player wins (Black)</span></p><p class="sub legend" id="upsets" hidden><span id="un"></span><span class="won">▲ won</span><span class="lost">▼ lost</span></p><div id="games" style="margin-top:8px"></div><button class="wide" id="allg"></button></section>
 </div>
 <p class="foot" id="foot"></p>
@@ -134,7 +142,7 @@ async function load(){
 function url(){const u=new URL(location.pathname,location.origin);u.searchParams.set('event',EVENT);if(!D?.info.live&&round!==null)u.searchParams.set('round',round);
   return u.href+(pins.length?(u.search?'&':'?')+'follow='+pins.join(','):'')}
 function save(){store.set(pins);history.replaceState(null,'',url())}
-function toggle(id){pins=pins.includes(id)?pins.filter(x=>x!==id):[...pins,id].slice(-30);save();table();games()}
+function toggle(id){pins=pins.includes(id)?pins.filter(x=>x!==id):[...pins,id].slice(-30);save();table();games();trend()}
 
 function status(){
   const g=D.games,left=g.filter(x=>x.res===null).length,total=D.info.rounds,next=D.current===0&&D.info.live?D.info.starts:D.nextStart,waiting=left>0&&left===g.length&&!g.some(x=>x.started),S=$('#status'),N=$('#note');
@@ -214,11 +222,72 @@ function render(){
   const W=$('#where');W.textContent=`${I.section} · ${I.place} · `;const a=mk('a',I.live?'Replay last year\'s':'Go to this year\'s');a.href=I.live?`?event=${I.kind}2025&round=0`:`?event=${I.kind}2026`;W.append(a);
   // New results can re-sort the list: keep an opened player who is on screen where they were.
   const spot=()=>$('#rows .more')?.previousElementSibling.getBoundingClientRect().top,was=spot();
-  status();$('#main').hidden=false;table();games();
+  status();$('#main').hidden=false;table();games();trend();
   if(was>=0&&was<innerHeight){const y=spot();if(y!==undefined&&Math.abs(y-was)>1)scrollBy({top:y-was,behavior:'instant'})}
   $('#replay').hidden=I.live;if(!I.live){const s=$('#slide');s.max=I.stored;s.value=round;$('#slabel').textContent=cap(stage(round))}
   $('#foot').replaceChildren(`Chances come from simulating the rest of the event ${D.sims.toLocaleString('en')} times. Each player's strength is worked out from their classical rating and recent rapid and blitz results, up to ${new Date(I.asOf).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})}, and then from their games here. ${I.kind==='blitz'?'The knockout for the top four is included. ':''}Pairings of future rounds are approximate. A fan-made estimate, not affiliated with FIDE. Live results: `,Object.assign(mk('a','Lichess'),{href:'https://lichess.org/broadcast'}),'. Past games: ',Object.assign(mk('a','The Week in Chess'),{href:'https://theweekinchess.com/'}),'. ',Object.assign(mk('a','Speed Chess odds'),{href:'../'}),'.');
 }
+/* ---------- chart: chances of winning after each round ----------
+   Earlier rounds are worked out in the background, one per request, and kept in this browser: they don't change. */
+const HKEY='world-hist-1-'+EVENT,TOP=5,LINES=8;
+let HIST={},histBusy=false;try{HIST=JSON.parse(localStorage.getItem(HKEY))||{}}catch(e){}
+const settled=()=>D.games.every(g=>g.res===null)||D.current===D.done;   // nothing played since round D.done ended
+const upto=()=>{const last=Math.min(D.done,D.info.rounds);return settled()||D.phase?last:last+1};   // rounds the chart needs from the history
+function points(){   // [{x, label, win:{id:p}}] up to now
+  const I=D.info,last=Math.min(D.done,I.rounds),P=[];
+  for(let r=0;r<last;r++)if(HIST[r])P.push({x:r,label:r?'After round '+r:'Before round 1',win:HIST[r]});
+  const now={};D.players.forEach(p=>{if(p.win>=.0005)now[p.id]=p.win});
+  if(D.phase)P.push({x:I.rounds,label:I.live?'Now ('+(D.phase==='semi'?'semifinals':'final')+')':cap(stage(round)),win:now});
+  else if(settled())P.push({x:last,label:last?'After round '+last:'Before round 1',win:now});
+  else{if(HIST[last])P.push({x:last,label:'After round '+last,win:HIST[last]});const G=D.games,f=G.filter(g=>g.res!==null).length/G.length;P.push({x:last+f,label:`Now (round ${D.current}, ${G.filter(g=>g.res!==null).length} of ${G.length} games finished)`,win:now})}
+  return P}
+async function fill(){   // work out the missing rounds, oldest first
+  if(histBusy||!D)return;const miss=[];
+  for(let r=0;r<upto();r++)if(!HIST[r])miss.push(r);
+  if(!miss.length)return;histBusy=true;const ev=EVENT;
+  try{const h=await ask({event:EVENT,history:miss[0]});
+    if(ev===EVENT&&h&&h.win){HIST[h.r]=h.win;try{localStorage.setItem(HKEY,JSON.stringify(HIST))}catch(e){}}
+    else{histBusy=false;return}}
+  catch(e){histBusy=false;return}
+  histBusy=false;trend()}
+function trend(){
+  const C=$('#trend');if(!D)return;
+  const I=D.info,P=points(),want=upto()+1,have=P.length;
+  if(D.done===0&&settled()){C.hidden=true;return}
+  C.hidden=false;
+  // the players: the current favourites, then those you follow; each keeps its colour while the list grows
+  const peak=p=>Math.max(0,...P.map(pt=>pt.win[p.id]||0)),cur=D.players.slice().sort((a,b)=>b.win-a.win||peak(b)-peak(a)),ids=cur.slice(0,TOP).map(p=>String(p.id));
+  for(const id of pins)if(ids.length<LINES&&!ids.includes(String(id))&&D.players.some(p=>p.id===id))ids.push(String(id));
+  const full=id=>(D.players.find(p=>String(p.id)===id)||{}).name||id;
+  // colours stay with the player: the favourites take theirs in starting-rank order, followed players the rest
+  const seed=id=>D.players.findIndex(p=>String(p.id)===id),fav=ids.slice(0,TOP).slice().sort((a,b)=>seed(a)-seed(b)),slot=Object.fromEntries(ids.map((id,k)=>[id,k<TOP?fav.indexOf(id):k]));
+  const col=k=>`var(--c${slot[ids[k]]+1})`,val=(pt,id)=>pt.win[id]||0;
+  const missing=Math.max(0,want-have);
+  $('#ts').textContent=(missing?`Working out earlier rounds… ${missing} to go. `:'')+`The current top ${TOP}${ids.length>TOP?' and the players you follow':''}. Earlier rounds use a smaller simulation, so their numbers can be off by a point or so.`;
+  const L=$('#tl');L.replaceChildren();ids.forEach((id,k)=>{const s=mk('span');const i=mk('i');i.style.background=col(k);s.append(i,full(id));L.append(s)});
+  // geometry
+  const W=Math.max(300,$('#plot').clientWidth||600),H=230,m={l:40,r:14,t:10,b:26},w=W-m.l-m.r,h=H-m.t-m.b;
+  const top=Math.max(.05,...P.flatMap(pt=>ids.map(id=>val(pt,id)))),step=top>.5?.2:top>.2?.1:top>.1?.05:.02,ymax=Math.min(1,Math.ceil(top/step-1e-9)*step);
+  const X=x=>m.l+x/I.rounds*w,Y=v=>m.t+h-v/ymax*h,NS='http://www.w3.org/2000/svg',el=(t,a)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);return e};
+  const svg=el('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':'Chances of winning after each round for '+ids.map(full).join(', ')});
+  for(let v=0;v<=ymax+1e-9;v+=step){svg.append(el('line',{x1:m.l,x2:W-m.r,y1:Y(v),y2:Y(v),class:v?'grid':'axis'}));const t=el('text',{x:m.l-6,y:Y(v)+4,'text-anchor':'end'});t.textContent=Math.round(v*100)+'%';svg.append(t)}
+  const every=w/I.rounds<22?2:1;
+  for(let r=0;r<=I.rounds;r++){if(every>1&&r&&(r<2||(I.rounds-r)%every))continue;const t=el('text',{x:X(r),y:H-8,'text-anchor':'middle'});t.textContent=r?r:'Start';svg.append(t)}
+  ids.forEach((id,k)=>{if(P.length<2)return;svg.append(el('path',{d:P.map((pt,j)=>(j?'L':'M')+X(pt.x).toFixed(1)+','+Y(val(pt,id)).toFixed(1)).join(''),class:'line',stroke:col(k)}))});
+  const cross=el('line',{y1:m.t,y2:m.t+h,class:'cross',visibility:'hidden'}),dots=el('g',{visibility:'hidden'});svg.append(cross,dots);
+  const box=$('#plot');box.replaceChildren(svg);const tip=mk('div',null,'tip');tip.hidden=true;box.append(tip);
+  const show=j=>{const pt=P[j];if(!pt)return;const x=X(pt.x);cross.setAttribute('x1',x);cross.setAttribute('x2',x);cross.setAttribute('visibility','visible');
+    dots.replaceChildren(...ids.map((id,k)=>el('circle',{cx:x,cy:Y(val(pt,id)),r:4.5,fill:col(k),class:'dot'})));dots.setAttribute('visibility','visible');
+    tip.replaceChildren(mk('b',pt.label));ids.map((id,k)=>[id,k]).sort((a,b)=>val(pt,b[0])-val(pt,a[0])).forEach(([id,k])=>{const r=mk('div'),n=mk('span'),i=mk('i');i.style.background=col(k);n.append(i,full(id));r.append(n,mk('b',pct(val(pt,id))));tip.append(r)});
+    tip.hidden=false;const bw=box.clientWidth,px=x/W*bw,tw=tip.offsetWidth;tip.style.left=Math.max(0,Math.min(bw-tw,px>bw/2?px-tw-12:px+12))+'px'};
+  const hide=()=>{cross.setAttribute('visibility','hidden');dots.setAttribute('visibility','hidden');tip.hidden=true};
+  const near=e=>{const r=svg.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*W;let j=0;P.forEach((pt,k)=>{if(Math.abs(X(pt.x)-x)<Math.abs(X(P[j].x)-x))j=k});return j};
+  svg.onpointermove=e=>show(near(e));svg.onpointerleave=hide;svg.onpointerdown=e=>show(near(e));
+  // the same numbers as a table
+  const T=$('#tt');T.replaceChildren();const hr=mk('tr');hr.append(mk('th','Player','l'),...P.map(pt=>mk('th',pt.label.startsWith('Now')?'Now':pt.x?'R'+pt.x:'Start')));T.append(hr);
+  ids.forEach(id=>{const r=mk('tr');r.append(mk('td',full(id),'l'),...P.map(pt=>mk('td',pct(val(pt,id)))));T.append(r)});
+  fill()}
+addEventListener('resize',()=>{clearTimeout(trend.t);trend.t=setTimeout(()=>{if(D&&!$('#trend').hidden)trend()},150)});
 $('#sort').onchange=()=>table();$('#all').onclick=()=>{all=!all;table()};$('#allg').onclick=()=>{allg=!allg;games()};
 $('#done').onclick=()=>{hideDone=!hideDone;try{localStorage.setItem('world-hide-done',hideDone?'1':'0')}catch(e){}games()};
 $('#slide').oninput=e=>{round=+e.target.value;$('#slabel').textContent=cap(stage(round))};$('#slide').onchange=()=>{save();waitOn();load()};

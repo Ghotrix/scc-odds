@@ -43,4 +43,5 @@ knockout for the top four.
 - Model settings are at the top of `world/engine.js`. The strengths were fitted on 52,000 over-the-board rapid games from 2013 to 2026, and for Blitz on 56,000 over-the-board blitz games. The simulation was checked on 12 World Rapid and 11 World Blitz Championships.
 - Pairings of future rounds are approximate, and the result of a play-off for first place in the Rapid is not picked up.
 - A tie for first in the Rapid is settled as the regulations say, by a blitz play-off (two games then sudden death, or a sudden-death knockout for three or more), simulated with the players' blitz strengths.
+- A chart shows the favourites' chances of winning after each round. Past rounds are worked out in the background with a smaller simulation (2,000 runs) and kept in the browser.
 - Not affiliated with FIDE or Lichess.
