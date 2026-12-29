@@ -249,7 +249,7 @@ function render(){
 }
 /* ---------- chart: chances of winning after each round ----------
    Earlier rounds are worked out in the background, one per request, and kept in this browser: they don't change. */
-const HKEY='world-hist-1-'+EVENT,TOP=5,LINES=8;
+const HKEY='world-hist-2-'+EVENT,TOP=5,LINES=8;
 let HIST={},histBusy=false;try{HIST=JSON.parse(localStorage.getItem(HKEY))||{}}catch(e){}
 const settled=()=>D.games.every(g=>g.res===null)||D.current===D.done;   // nothing played since round D.done ended
 const upto=()=>{const last=Math.min(D.done,D.info.rounds);return settled()||D.phase?last:last+1};   // rounds the chart needs from the history
