@@ -76,13 +76,13 @@ function buildState(players, rounds, total) {
     const missing = [];
     for (let i = 0; i < n; i++) if (!seen[i] && st.active[i]) missing.push(i);
     const later = rounds.slice(r + 1).some(g => g.length);
-    // With an odd field one player sits out with a full point. Others missing have left,
-    // unless so many are missing that the broadcast simply doesn't cover them.
+    // With an odd field one player sits out with a full point, once at most. Others missing have left (so has anyone
+    // who never plays again), unless so many are missing that the broadcast simply doesn't cover them.
     if (missing.length * 2 > n) st.partial = true;
     else {
       const back = i => later && rounds.slice(r + 1).some(g => g.some(x => x.w === i || x.b === i));
       const returning = missing.filter(back);
-      const bye = returning.length === 1 ? returning[0] : missing.length === 1 ? missing[0] : -1;
+      const one = later ? returning : missing, bye = one.length === 1 && !st.bye[one[0]] ? one[0] : -1;
       for (const i of missing) {
         if (i === bye) { st.score[i] += 1; st.bye[i] = 1; } else if (!returning.includes(i)) st.active[i] = 0;
       }

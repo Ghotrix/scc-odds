@@ -60,7 +60,7 @@ th.s,td.s{width:38px;padding:0}th.l:nth-child(2){width:38%}.star{border:0;backgr
 .tip{position:absolute;top:0;pointer-events:none;background:var(--card);border:1px solid var(--axis);border-radius:8px;padding:6px 10px;font-size:13px;box-shadow:0 2px 8px var(--ring);white-space:nowrap;z-index:3}
 .tip div{display:flex;gap:10px;justify-content:space-between}.tip i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}.tip b{font-weight:600}
 #trend details{margin-top:8px;font-size:13px}#trend summary{cursor:pointer;color:var(--ink2)}#trend td,#trend th{height:30px}
-@media(max-width:620px){#c1{white-space:normal;min-width:58px}.pager{gap:3px}.pager button,.pager .dots{width:32px}.o{display:none}.card{padding:14px 10px}.win{grid-template-columns:58px}.win i{display:none}td,th{padding-left:5px;padding-right:5px}.more td{padding-left:8px}.game{grid-template-columns:minmax(0,1fr) 104px minmax(0,1fr);gap:8px;font-size:14px}}
+@media(max-width:620px){#c1,#c2{white-space:normal;min-width:58px}.pager{gap:3px}.pager button,.pager .dots{width:32px}.o{display:none}table.semis tr:not(.more):not(.group)>:nth-child(5){display:none}table.semis tr:not(.more):not(.group)>:nth-child(6){display:table-cell}.card{padding:14px 10px}.win{grid-template-columns:58px}.win i{display:none}td,th{padding-left:5px;padding-right:5px}.more td{padding-left:8px}.game{grid-template-columns:minmax(0,1fr) 104px minmax(0,1fr);gap:8px;font-size:14px}}
 </style>
 </head>
 <body><main>
@@ -97,7 +97,7 @@ const $=s=>document.querySelector(s),mk=(t,x,c)=>{const e=document.createElement
 const Q=new URLSearchParams(location.search),EVENT=/^(rapid|blitz)20(25|26)$/.test(Q.get('event')||'')?Q.get('event'):Date.now()<Date.UTC(2026,11,28,21)?'rapid2026':'blitz2026',BLITZ=EVENT.startsWith('blitz');
 const COLS=BLITZ?['Reaches final','Reaches semis']:['Top 3','Top 10'],TIPS=BLITZ?['Chance to reach the final: finish in the top four after 19 rounds, then win the semifinal','Chance to finish in the top four after 19 rounds, which qualifies for the semifinals']:['Chance to finish in the top three','Chance to finish in the top ten'];
 document.querySelectorAll('#tabs a').forEach(a=>{if(EVENT.startsWith(a.dataset.kind))a.setAttribute('aria-current','page')});$('#c1').textContent=COLS[0];$('#c2').textContent=COLS[1];$('#c1').title=TIPS[0];$('#c2').title=TIPS[1];
-if(BLITZ){$('#koNote').hidden=false;$('#ratingWord').textContent='blitz';$('#sort option[value=rating]').textContent='By blitz rating'}
+if(BLITZ){$('#koNote').hidden=false;$('#ratingWord').textContent='blitz';$('#sort option[value=rating]').textContent='By blitz rating';$('#sort option').after(new Option('By chance of semis','semis'))}
 const PAGE=15,BOARDS=8,UPSET=20;   // an upset: the winner had less than this chance, in %
 const upset=g=>g.res===1&&Math.round(g.white*100)<UPSET?1:g.res===0&&Math.round(g.black*100)<UPSET?-1:0;   // 1: White surprised, -1: Black did
 let D=null,open=null,page=0,gpage=0,gfor=null,busy=false,again=false,hideDone=false,round=Q.has('round')?Math.max(0,parseInt(Q.get('round'))||0):null;
@@ -178,14 +178,14 @@ function row(p,i,max,mark){
   const w=mk('td'),box=mk('div',null,'win'),bar=mk('i');bar.style.width=Math.min(100,p.win/max*100)+'%';box.append(bar,mk('b',pct(p.win,D.finished)));w.append(box);
   r.append(a,c,mk('td',pts(p.score)),w,mk('td',pct(p.top3,D.finished||D.phase==='final'||D.matches&&D.matches.every(m=>m.winner>=0))),mk('td',pct(p.top10,sure()),'o'),mk('td',p.expected.toFixed(1),'o'));return r}
 /* The order of the list of players, as chosen. */
-const ranking=()=>({win:(a,b)=>b.win-a.win||b.top3-a.top3||b.top10-a.top10||b.expected-a.expected,place:(a,b)=>a.place-b.place,rating:(a,b)=>b.rating-a.rating})[$('#sort').value];
+const ranking=()=>({win:(a,b)=>b.win-a.win||b.top3-a.top3||b.top10-a.top10||b.expected-a.expected,semis:(a,b)=>b.top10-a.top10||b.top3-a.top3||b.win-a.win||b.expected-a.expected,place:(a,b)=>a.place-b.place,rating:(a,b)=>b.rating-a.rating})[$('#sort').value];
 function table(){
   const P=D.players.map((p,i)=>[p,i]),by=$('#sort').value,T=$('#rows'),max=Math.max(...D.players.map(p=>p.win),.001),mark=outliers();
   const cmp=ranking();P.sort((a,b)=>cmp(a[0],b[0]));const pages=Math.max(1,Math.ceil(P.length/PAGE));page=Math.max(0,Math.min(page,pages-1));
   const mine=P.filter(([p])=>pins.includes(p.id)),show=P.slice(page*PAGE,(page+1)*PAGE);
   const group=t=>{const r=mk('tr',null,'group'),c=mk('td',t);c.colSpan=7;r.append(c);return r},add=([p,i])=>{T.append(row(p,i,max,mark(p)));if(open===p.id)T.append(detail(p,i))};
-  T.replaceChildren();
-  if(mine.length){T.append(group('You follow'));mine.forEach(add);T.append(group(by==='win'?'Favourites':by==='place'?'Standings':'Top rated'))}
+  T.replaceChildren();T.closest('table').classList.toggle('semis',by==='semis');   // phones have room for one: semis instead of final
+  if(mine.length){T.append(group('You follow'));mine.forEach(add);T.append(group(by==='win'?'Favourites':by==='semis'?'Favourites to reach the semifinals':by==='place'?'Standings':'Top rated'))}
   const rest=show.filter(([p])=>!pins.includes(p.id));rest.forEach(add);
   const k=P.findIndex(([p])=>p.id===open);if(k>=0&&!T.querySelector('.more')){T.append(group(`On page ${Math.floor(k/PAGE)+1}: ${k+1} of ${P.length}`));add(P[k])}   // an opened player on another page
   $('#key').hidden=!D.players.some(p=>mark(p));   // on every page, so the list doesn't jump
