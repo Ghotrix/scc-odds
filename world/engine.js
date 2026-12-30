@@ -320,17 +320,26 @@ async function refreshKnockout(ev) {
     for (const r of list) {
       const old = ev.ko.get(r.id);
       if (old && old.final) continue;
-      const saved = await kept(r.id), d = saved || await lichessRound(r.id), over = !!d.round.finished;
       // A round is either one game of the phase ("Semifinals | Game 2", "... | Sudden Death") or all of them ("Semifinals").
-      // In the second case a pair's fifth game, or one named so, is the sudden-death game.
+      // In the second case a pair's fifth game, or one named so, is the sudden-death game, and Lichess may call the
+      // round finished between games: it is over only when every match in it is decided, and it is never kept.
       const SUDDEN = /sudden|armageddon|tie/i, whole = !/game/i.test(r.name) && !SUDDEN.test(r.name), count = new Map();
+      const saved = whole ? null : await kept(r.id), d = saved || await lichessRound(r.id);
       const games = (d.games || []).filter(g => g.players && g.players.length === 2 && g.players.every(p => p.fideId)).map(g => {
         const pair = g.players.map(p => p.fideId).sort().join('|'), k = (count.get(pair) || 0) + 1; count.set(pair, k);
         return { w: g.players[0], b: g.players[1], res: g.status in RESULT ? RESULT[g.status] : null, started: !!g.lastMove,
           sudden: whole && (k > 4 || /sudden|armageddon/i.test(g.name || '')) };   // game names are usually just the players
       });
+      const settled = () => {                   // every pair in the round has a winner
+        const pairs = new Map();
+        for (const g of games) { if (g.res === null) return false; const k = [g.w.fideId, g.b.fideId].sort().join('|'), m = pairs.get(k) || { pts: new Map(), sd: false };
+          if (g.sudden) m.sd = true; else { m.pts.set(g.w.fideId, (m.pts.get(g.w.fideId) || 0) + g.res); m.pts.set(g.b.fideId, (m.pts.get(g.b.fideId) || 0) + 1 - g.res); }
+          pairs.set(k, m); }
+        return pairs.size > 0 && [...pairs.values()].every(m => m.sd || Math.max(...m.pts.values()) > 2);
+      };
+      const over = !!d.round.finished && (!whole || settled());
       ev.ko.set(r.id, { phase, sudden: !whole && SUDDEN.test(r.name), final: over, games: over ? games.filter(g => g.res !== null) : games });
-      if (over && !saved) await keep(r.id, { round: { finished: true }, games: d.games });
+      if (over && !saved && !whole) await keep(r.id, { round: { finished: true }, games: d.games });
       if (!over) break;                         // later games of this phase haven't begun
     }
   }
