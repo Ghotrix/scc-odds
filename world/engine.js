@@ -321,9 +321,15 @@ async function refreshKnockout(ev) {
       const old = ev.ko.get(r.id);
       if (old && old.final) continue;
       const saved = await kept(r.id), d = saved || await lichessRound(r.id), over = !!d.round.finished;
-      const games = (d.games || []).filter(g => g.players && g.players.every(p => p.fideId || p.name)).map(g => ({
-        w: g.players[0], b: g.players[1], res: g.status in RESULT ? RESULT[g.status] : null, started: !!g.lastMove }));
-      ev.ko.set(r.id, { phase, sudden: !/game/i.test(r.name) || /sudden|tie/i.test(r.name), final: over, games: over ? games.filter(g => g.res !== null) : games });
+      // A round is either one game of the phase ("Semifinals | Game 2", "... | Sudden Death") or all of them ("Semifinals").
+      // In the second case a pair's fifth game, or one named so, is the sudden-death game.
+      const SUDDEN = /sudden|armageddon|tie/i, whole = !/game/i.test(r.name) && !SUDDEN.test(r.name), count = new Map();
+      const games = (d.games || []).filter(g => g.players && g.players.length === 2 && g.players.every(p => p.fideId)).map(g => {
+        const pair = g.players.map(p => p.fideId).sort().join('|'), k = (count.get(pair) || 0) + 1; count.set(pair, k);
+        return { w: g.players[0], b: g.players[1], res: g.status in RESULT ? RESULT[g.status] : null, started: !!g.lastMove,
+          sudden: whole && (k > 4 || /sudden|armageddon/i.test(g.name || '')) };   // game names are usually just the players
+      });
+      ev.ko.set(r.id, { phase, sudden: !whole && SUDDEN.test(r.name), final: over, games: over ? games.filter(g => g.res !== null) : games });
       if (over && !saved) await keep(r.id, { round: { finished: true }, games: d.games });
       if (!over) break;                         // later games of this phase haven't begun
     }
@@ -451,7 +457,7 @@ function assemble(ev, upTo) {
   if (ev.info.kind === 'blitz') {
     ko = { semis: [], final: null, played: [] };
     const all = (ev.info.ko || []).map(([phase, sudden, w, b, res]) => ({ phase, sudden, w: who({ fideId: w }), b: who({ fideId: b }), res, started: true }));
-    for (const p of ev.ko ? ev.ko.values() : []) for (const g of p.games) all.push({ ...g, phase: p.phase, sudden: p.sudden, w: who(g.w), b: who(g.b) });
+    for (const p of ev.ko ? ev.ko.values() : []) for (const g of p.games) all.push({ ...g, phase: p.phase, sudden: p.sudden || g.sudden, w: who(g.w), b: who(g.b) });
     if (list.length === ev.info.rounds) for (const g of all) {
       if (g.phase === 'semi' ? upTo <= ev.info.rounds : upTo <= ev.info.rounds + 1) continue;
       let m = g.phase === 'final' ? ko.final : ko.semis.find(x => x.a === g.w || x.b === g.w);
@@ -470,7 +476,7 @@ function matches(ko, sim) {
     let x = 0, n = 0;
     for (const g of m.games) if (g.res !== null) { x += g.w === m.a ? g.res : 1 - g.res; n++; }
     const p = ko.final ? sim.win[m.a] : sim.top3[m.a];
-    return { a: m.a, b: m.b, x, y: n - x, begun: m.games.length > 0, sudden: !!m.sudden, winner: decided(m), p };
+    return { a: m.a, b: m.b, x, y: n - x, begun: m.games.length > 0, sudden: !!(m.sudden && (m.sudden.res !== null || m.sudden.started)), winner: decided(m), p };
   });
 }
 
