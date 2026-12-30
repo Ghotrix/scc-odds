@@ -62,7 +62,7 @@ function buildState(players, rounds, total) {
     pending: [], games: [], current: 0, partial: false,
   };
   rounds.forEach((games, r) => {
-    const seen = new Uint8Array(n);
+    const seen = new Uint8Array(n), before = st.score.slice();
     let open = 0;
     for (const { w, b, res } of games) {
       seen[w] = seen[b] = 1;
@@ -82,7 +82,10 @@ function buildState(players, rounds, total) {
     else {
       const back = i => later && rounds.slice(r + 1).some(g => g.some(x => x.w === i || x.b === i));
       const returning = missing.filter(back);
-      const one = later ? returning : missing, bye = one.length === 1 && !st.bye[one[0]] ? one[0] : -1;
+      // The bye goes to one of the lowest scores: in the newest round, anyone higher up who is missing has left.
+      const paired = []; if (!later) for (let i = 0; i < n; i++) if (seen[i]) paired.push(before[i]);
+      const low = paired.sort((a, b) => a - b)[Math.floor(paired.length / 4)] ?? Infinity;
+      const one = later ? returning : missing.filter(i => before[i] <= low), bye = one.length === 1 && !st.bye[one[0]] ? one[0] : -1;
       for (const i of missing) {
         if (i === bye) { st.score[i] += 1; st.bye[i] = 1; } else if (!returning.includes(i)) st.active[i] = 0;
       }
@@ -437,9 +440,13 @@ function assemble(ev, upTo) {
   const whole = n => ev.info.tours.every((_, k) => ev.parts.has(k + ':' + n));   // all boards loaded
   for (const part of ev.parts.values()) if (whole(part.n)) for (const g of part.games) {
     if (!g.w || !g.b || !g.w.name || !g.b.name) continue;
-    put(part.n, { w: who(g.w), b: who(g.b), res: g.res, started: g.started, url: `https://lichess.org/broadcast/-/-/${g.round}/${g.id}` });
+    const w = who(g.w), b = who(g.b), twin = (rounds[part.n - 1] || []).find(x => x.w === w && x.b === b);
+    if (twin) { if (twin.res === null && g.res !== null) { twin.res = g.res; twin.started = true; } continue; }   // Lichess sometimes lists a game twice
+    put(part.n, { w, b, res: g.res, started: g.started, url: `https://lichess.org/broadcast/-/-/${g.round}/${g.id}` });
   }
   // Chess-Results fills what Lichess doesn't have: whole rounds, and results of games that look unfinished there.
+  // Once it has every result of a round, it also settles disagreements: it is the official list, and Lichess has had
+  // wrong results (seven in round 18 of the Blitz 2026). Until then Lichess is ahead of this copy.
   let backup = null;
   const B = ev.backup, info = id => { const p = B.players[id] || []; return { fideId: +id, name: p[0], rating: p[1], title: p[2], fed: p[3] }; };
   if (B) for (const [n, games] of Object.entries(B.rounds)) {
@@ -448,12 +455,14 @@ function assemble(ev, upTo) {
       backup = B.updated;
       continue;
     }
-    const found = new Map(games.map(([w, b, res]) => [w + '|' + b, res]));
+    const found = new Map(games.map(([w, b, res]) => [w + '|' + b, res])), complete = games.length > 0 && games.every(g => g[2] !== null);
     for (const g of rounds[n - 1]) {
-      if (g.res !== null) continue;
+      if (g.res !== null && !complete) continue;
       const [w, b] = [players[g.w].id, players[g.b].id], res = found.get(w + '|' + b) ?? found.get(b + '|' + w);
       if (res == null) continue;
-      g.res = found.has(w + '|' + b) ? res : 1 - res; g.started = true; backup = B.updated;
+      const official = found.has(w + '|' + b) ? res : 1 - res;
+      if (g.res === null) { g.started = true; backup = B.updated; }
+      g.res = official;
     }
   }
   let next = 0; while (rounds[next]) next++;
