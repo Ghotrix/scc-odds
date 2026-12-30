@@ -44,7 +44,8 @@ th.s,td.s{width:38px;padding:0}th.l:nth-child(2){width:38%}.star{border:0;backgr
 .legend{display:flex;flex-wrap:wrap;gap:2px 14px;margin-top:4px}.legend span{white-space:nowrap}.legend i{display:inline-block;width:10px;height:10px;margin-right:5px;border:1px solid var(--axis);border-radius:2px}
 .group td{height:auto;padding:12px 8px 4px;font-size:12px;color:var(--ink2);text-align:left;border:0}
 .more td{white-space:normal;text-align:left;padding:4px 8px 14px 38px;border:0;height:auto}.facts{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:13px;color:var(--ink2)}.facts b{color:var(--ink);font-weight:600}
-.path{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;font-size:13px}.path span{white-space:nowrap}
+.path{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;font-size:13px}.path span{white-space:nowrap}.path .sm{font-size:13px}
+.pc{display:inline-block;width:10px;height:10px;margin-right:5px;border:1px solid var(--ink2);border-radius:2px;vertical-align:-1px}.pc.w{background:var(--white)}.pc.b{background:var(--black)}
 .game{display:grid;grid-template-columns:minmax(0,1fr) 150px minmax(0,1fr);gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--grid)}.game>:last-child{text-align:right}.game>*{overflow-wrap:anywhere}.game.mine{font-weight:600}
 .mid{text-align:center;font-variant-numeric:tabular-nums}.mid strong{font-size:15px}.tri{display:flex;height:10px;border-radius:3px;overflow:hidden;border:1px solid var(--axis)}.tri i{display:block}.won{color:var(--up)}.lost{color:var(--down)}.odds{display:flex;justify-content:center;align-items:baseline;gap:10px;height:20px;line-height:20px;white-space:nowrap}.odds strong{font-size:14px}.tri+span,.odds span{font-size:12px;color:var(--ink2);font-weight:400}
 .bar{position:sticky;top:0;z-index:5;margin:-11px 0;height:6px;border-radius:3px;background:var(--grid);overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--p1);transition:width .15s linear}
@@ -167,7 +168,10 @@ function detail(p,i){
   const r=mk('tr',null,'more'),c=mk('td');c.colSpan=7;const f=mk('div',null,'facts');
   [[BLITZ?'Blitz rating':'Rapid rating',p.rating||'none'],['Strength used',p.strength+(p.rating?` (${gap(p)<0?'−':'+'}${Math.abs(gap(p))} vs rating)`:'')],['Expected points',p.expected.toFixed(1)],[COLS[1],pct(p.top10,sure())],[`Rapid and blitz games since ${D.info.since}, any opponent`,p.games.toLocaleString('en')]].forEach(([a,b])=>{const s=mk('span',a+' ');s.append(mk('b',b));f.append(s)});
   c.append(f);const path=D.path[i];
-  if(path.length){const w=mk('div',null,'path');path.forEach((g,k)=>w.append(mk('span',g?`${k+1}. ${g.s===null?'…':g.s===1?'won':g.s===0?'lost':'drew'} ${g.s===null?'vs':g.s===1?'against':g.s===0?'to':'with'} ${D.players[g.o].name}`:`${k+1}. no game`)));c.append(w)}
+  if(path.length){   // each game, with a square for the colour played
+    const chip=c=>{const e=mk('i',null,'pc '+c);e.title=c==='w'?'White':'Black';e.setAttribute('role','img');e.setAttribute('aria-label',e.title);return e};
+    const w=mk('div',null,'path'),key=mk('span',null,'sm');key.append(chip('w'),'White\u2003',chip('b'),'Black');w.append(key);
+    path.forEach((g,k)=>{const e=mk('span',`${k+1}. `);if(g)e.append(chip(g.c),`${g.s===null?'…':g.s===1?'won':g.s===0?'lost':'drew'} ${g.s===null?'vs':g.s===1?'against':g.s===0?'to':'with'} ${D.players[g.o].name}`);else e.append('no game');w.append(e)});c.append(w)}
   r.append(c);return r}
 function row(p,i,max,mark){
   const r=mk('tr',null,mark);r.dataset.id=p.id;const on=pins.includes(p.id),a=mk('td',null,'s'),b=mk('button',on?'★':'☆','star'+(on?' on':''));
