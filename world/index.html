@@ -51,7 +51,8 @@ th.s,td.s{width:38px;padding:0}th.l:nth-child(2){width:38%}.star{border:0;backgr
 .bar{position:sticky;top:0;z-index:5;margin:-11px 0;height:6px;border-radius:3px;background:var(--grid);overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--p1);transition:width .15s linear}
 #bar:not([hidden])+#stale{margin-top:-16px}
 #stale{display:grid;gap:16px;grid-template-columns:minmax(0,1fr);transition:opacity .15s}#stale.stale{opacity:.45}
-.foot{color:var(--ink2);font-size:13px;margin:0}.wide{width:100%;margin-top:12px}
+.foot{color:var(--ink2);font-size:13px;margin:0}
+#kbox{border:1px solid var(--axis);border-radius:12px;background:var(--card);color:var(--ink);padding:16px;width:min(640px,calc(100vw - 24px))}#kbox::backdrop{background:rgba(0,0,0,.6)}#kpic{display:block;width:100%;height:auto;border:1px solid var(--ring);border-radius:8px;margin-bottom:12px}#ksave{border:1px solid var(--axis);border-radius:8px;padding:7px 10px;text-decoration:none;color:var(--ink)}#ksave:hover{border-color:var(--ink2)}#kshare{margin-left:8px}.wide{width:100%;margin-top:12px}
 .pager{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:12px}.pager button{width:40px;padding:6px 0;text-align:center}.pager button[aria-current]{background:var(--ink);color:var(--page);border-color:var(--ink);font-weight:600}.pager button:disabled{opacity:.4;cursor:default}.pager .sm{margin-left:auto}.pager .dots{color:var(--ink2);width:40px;text-align:center}
 #slide{flex:1 1 180px;accent-color:var(--p1);padding:0}
 #trend .legend i{border:0;border-radius:2px;height:3px;width:14px;vertical-align:middle}
@@ -89,9 +90,14 @@ th.s,td.s{width:38px;padding:0}th.l:nth-child(2){width:38%}.star{border:0;backgr
   <table><thead><tr><th class="s"><span hidden>Follow</span></th><th class="l">Player</th><th>Points</th><th>Wins it</th><th id="c1">Top 3</th><th class="o" id="c2">Top 10</th><th class="o">Expected points</th></tr></thead><tbody id="rows"></tbody></table>
 </section>
 <section class="card" id="trend" hidden><h2>Chances of winning, round by round</h2><p class="sub" id="ts"></p><p class="sub legend" id="tl"></p><div class="plot" id="plot"></div><details><summary>Show as a table</summary><div style="overflow-x:auto"><table id="tt"></table></div></details></section>
-<section class="card" id="round" hidden><div class="head"><div><h2 id="rh"></h2><p class="sub" id="rs"></p></div><button id="done" hidden></button></div><p class="sub legend" id="tri" hidden><span>Chance, in %:</span><span><i style="background:var(--white)"></i>left player wins (White)</span><span><i style="background:var(--draw)"></i>draw</span><span><i style="background:var(--black)"></i>right player wins (Black)</span></p><p class="sub legend" id="upsets" hidden><span id="un"></span><span class="won">▲ won</span><span class="lost">▼ lost</span></p><nav class="pager" id="gpager" aria-label="Pages of games"></nav><div id="games" style="margin-top:8px"></div></section>
+<section class="card" id="round" hidden><div class="head"><div><h2 id="rh"></h2><p class="sub" id="rs"></p></div><button id="done" hidden></button><button id="kshare" hidden>Share</button></div><p class="sub legend" id="tri" hidden><span>Chance, in %:</span><span><i style="background:var(--white)"></i>left player wins (White)</span><span><i style="background:var(--draw)"></i>draw</span><span><i style="background:var(--black)"></i>right player wins (Black)</span></p><p class="sub legend" id="upsets" hidden><span id="un"></span><span class="won">▲ won</span><span class="lost">▼ lost</span></p><nav class="pager" id="gpager" aria-label="Pages of games"></nav><div id="games" style="margin-top:8px"></div></section>
 </div>
 <p class="foot" id="foot"></p>
+<dialog id="kbox" aria-label="Share the knockout">
+  <img id="kpic" alt="">
+  <div class="row"><button type="button" id="ksend">Share…</button><button type="button" id="kcopy">Copy picture</button><button type="button" id="ktext">Copy text and link</button><a id="ksave" download="world-blitz-knockout.png">Save</a><form method="dialog" style="margin-left:auto"><button>Close</button></form></div>
+  <p class="sub" id="ksaid" role="status" style="min-height:1.5em;margin:8px 0 0"></p>
+</dialog>
 </main>
 <script>
 const $=s=>document.querySelector(s),mk=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
@@ -217,6 +223,7 @@ function goTo(id){
 function link(p,...more){const e=mk('div'),b=mk('button',null,'go');b.title='Show in the list of players';b.append(mk('span',p.name),...more);b.onclick=()=>goTo(p.id);e.append(b);return e}
 function games(){
   const G=D.games,C=$('#round');C.hidden=!G.length&&!D.phase;$('#tri').hidden=!!D.phase;$('#upsets').hidden=true;if(C.hidden)return;
+  $('#kshare').hidden=!D.phase||!D.matches.length;
   if(D.phase){
     const R=$('#games');R.replaceChildren();$('#gpager').hidden=$('#done').hidden=true;$('#rh').textContent=D.phase==='semi'?'Semifinals':'Final';
     $('#rs').textContent=D.expected?'Expected pairings, until Lichess publishes them: first plays fourth, second plays third.':D.matches.length?'Four games, then one sudden-death game if level. The bar shows who is likely to win the match.':'Waiting for Lichess to publish the pairings. First plays fourth, second plays third.';
@@ -313,6 +320,51 @@ function trend(){
   fill()}
 matchMedia('(max-width:620px)').addEventListener('change',()=>{if(D){table();games()}});   // page buttons: fewer slots on narrow screens
 addEventListener('resize',()=>{clearTimeout(trend.t);trend.t=setTimeout(()=>{if(D&&!$('#trend').hidden)trend()},150)});
+/* ---------- a picture of the knockout matches, to share ---------- */
+function koText(){const P=D.players,n=i=>P[i].name;
+  return [`${D.info.title} · ${D.phase==='semi'?'Semifinals':'Final'}`,...D.matches.map(m=>`${n(m.a)} ${pts(m.x)} – ${pts(m.y)} ${n(m.b)} · `+(m.winner>=0?`${n(m.winner)} won`:`${Math.round(m.p*100)}% / ${100-Math.round(m.p*100)}% to win the match`))].join('\n')}
+function koCard(){
+  const W=1200,H=630,M=60,c=document.createElement('canvas');c.width=W;c.height=H;
+  const g=c.getContext('2d'),css=getComputedStyle(document.documentElement),col=k=>css.getPropertyValue('--'+k).trim(),ink=col('ink'),ink2=col('ink2');
+  const text=(t,x,y,size,{weight=400,color=ink,align='left',max=1e4,min=size*.6}={})=>{
+    const font=z=>g.font=`${weight} ${z}px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif`;
+    font(size);while(g.measureText(t).width>max&&size>min)font(--size);
+    if(g.measureText(t).width>max){while(t.length>1&&g.measureText(t+'…').width>max)t=t.slice(0,-1);t=t.trimEnd()+'…'}
+    g.fillStyle=color;g.textAlign=align;g.fillText(t,x,y)};
+  const box=(x,y,a,b,r,color)=>{g.fillStyle=color;g.beginPath();g.roundRect?g.roundRect(x,y,a,b,r):g.rect(x,y,a,b);g.fill()};
+  const P=D.players,semi=D.phase==='semi',ms=D.matches,full=W-2*M;
+  box(0,0,W,H,0,col('card'));
+  text(D.info.title,M,92,40,{weight:700,max:full});
+  text($('#status').textContent,M,134,26,{color:ink2,max:full});
+  const rowH=semi?150:190,top=semi?178:270;
+  ms.forEach((m,k)=>{const y=top+k*rowH,a=P[m.a],b=P[m.b],won=m.winner>=0,p=won?+(m.winner===m.a):m.p,side=W/2-M-150;
+    text(a.name,M,y+40,36,{weight:m.winner===m.a?800:600,max:side});text(b.name,W-M,y+40,36,{weight:m.winner===m.b?800:600,align:'right',max:side});
+    text(pts(m.x)+' – '+pts(m.y),W/2,y+44,52,{weight:600,align:'center'});
+    const sub=(pl,mine)=>won?(m.winner===mine?(m.sudden?'won in sudden death':'won the match'):''):Math.round((mine===m.a?p:1-p)*100)+'% to win';
+    text(`#${a.place} after 19 rounds`+(sub(a,m.a)?' · '+sub(a,m.a):''),M,y+78,24,{color:ink2,max:side+100});
+    text((sub(b,m.b)?sub(b,m.b)+' · ':'')+`#${b.place} after 19 rounds`,W-M,y+78,24,{color:ink2,align:'right',max:side+100});
+    const gap=p>0&&p<1?4:0,w=Math.round((full-gap)*p);
+    if(w>0)box(M,y+96,w,22,6,col('p1'));if(full-gap-w>0)box(M+w+gap,y+96,full-gap-w,22,6,col('draw'))});
+  if(semi&&!D.finished){const best=P.map((p,i)=>[p.win,i]).filter(([w])=>w>0).sort((a,b)=>b[0]-a[0]).slice(0,4);
+    text('Chance to become champion: '+best.map(([w,i])=>`${P[i].name.split(',')[0]} ${pct(w,false)}`).join(' · '),M,top+2*rowH+12,26,{max:full})}
+  box(M,540,full,2,0,col('grid'));
+  text('World Rapid & Blitz odds · '+location.host+location.pathname.replace(/(index\.html)?$/,'').replace(/\/$/,''),M,588,24,{color:ink2,max:640});
+  if(D.info.live&&!D.finished)text('As of '+new Date(D.now).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',timeZoneName:'short'}),W-M,588,24,{color:ink2,align:'right',max:440});
+  return new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error('no picture')),'image/png'));
+}
+let kshot=null;const ksaid=t=>$('#ksaid').textContent=t;
+$('#kshare').onclick=async()=>{
+  if(!D||!D.phase)return;
+  try{const b=await koCard(),f=new File([b],'world-blitz-knockout.png',{type:'image/png'}),text=koText();
+    if(kshot)URL.revokeObjectURL(kshot.src);kshot={b,f,text,url:url(),src:URL.createObjectURL(b)};
+    $('#kpic').src=kshot.src;$('#kpic').alt=text;$('#ksave').href=kshot.src;
+    $('#ksend').hidden=!(navigator.canShare&&navigator.canShare({files:[f]}));$('#kcopy').hidden=!(navigator.clipboard&&window.ClipboardItem);
+    ksaid('');if(!$('#kbox').open)$('#kbox').showModal()}
+  catch(e){$('#rs').textContent='The picture could not be made. Reload the page to try again.'}};
+$('#ksend').onclick=async()=>{try{await navigator.share({files:[kshot.f],text:kshot.text+'\n'+kshot.url})}catch(e){if(e.name!=='AbortError')ksaid('Sharing did not work here. Save the picture instead.')}};
+$('#kcopy').onclick=async()=>{try{await navigator.clipboard.write([new ClipboardItem({'image/png':kshot.b})]);ksaid('Picture copied. Paste it into a chat.')}catch(e){ksaid('Copying did not work here. Save the picture instead.')}};
+$('#ktext').onclick=async()=>{try{await navigator.clipboard.writeText(kshot.text+'\n'+kshot.url);ksaid('Text and link copied.')}catch(e){ksaid('Copying did not work here. Copy the address from the address bar.')}};
+$('#kbox').onclick=e=>{if(e.target===$('#kbox'))$('#kbox').close()};
 $('#sort').onchange=()=>{page=0;table()};
 $('#done').onclick=()=>{hideDone=!hideDone;gpage=0;try{localStorage.setItem('world-hide-done',hideDone?'1':'0')}catch(e){}games()};
 $('#slide').oninput=e=>{round=+e.target.value;$('#slabel').textContent=cap(stage(round))};$('#slide').onchange=()=>{save();waitOn();load()};
