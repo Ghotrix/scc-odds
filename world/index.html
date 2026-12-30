@@ -223,7 +223,7 @@ function games(){
     D.matches.forEach(m=>{const a=D.players[m.a],b=D.players[m.b],won=m.winner>=0,p=won?+(m.winner===m.a):m.p,r=mk('div',null,'game'+(pins.includes(a.id)||pins.includes(b.id)?' mine':'')),c=mk('div',null,'mid'),t=mk('div',null,'tri');
       c.append(mk('strong',`${pts(m.x)} – ${pts(m.y)}`));[[p,'--p1'],[1-p,'--draw']].forEach(([v,k])=>{const i=mk('i');i.style.cssText=`width:${v*100}%;background:var(${k})`;t.append(i)});t.setAttribute('aria-hidden','true');
       c.append(t,mk('span',won?(m.sudden?'won in sudden death':'match won'):`${Math.round(p*100)}% / ${100-Math.round(p*100)}%`));
-      const name=(x,w)=>{const e=link(x);if(w)e.style.fontWeight=700;return e};r.append(name(a,m.winner===m.a),c,name(b,m.winner===m.b));R.append(r)});
+      const name=(x,w)=>{const e=mk('div',x.name);if(w)e.style.fontWeight=700;return e};/* plain names, not links to the list */r.append(name(a,m.winner===m.a),c,name(b,m.winner===m.b));R.append(r)});
     return}
   const left=G.filter(g=>g.res===null).length,mine=g=>pins.includes(D.players[g.w].id)||pins.includes(D.players[g.b].id);
   $('#rh').textContent='Round '+D.current;$('#rs').textContent=left?'Chances are from before the game; they don\'t follow the moves.':'Results, with the chances each player had going by strength';
