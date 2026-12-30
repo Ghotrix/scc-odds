@@ -157,7 +157,7 @@ function status(){
   const g=D.games,left=g.filter(x=>x.res===null).length,total=D.info.rounds,next=D.current===0&&D.info.live?D.info.starts:D.nextStart,waiting=left>0&&left===g.length&&!g.some(x=>x.started),S=$('#status'),N=$('#note');
   const tied=D.finished&&D.players.filter(p=>p.win>0).length>1,champ=D.finished&&!tied?D.players.find(p=>p.win===1):null;
   const ko=D.phase==='semi'?'Semifinals':'Final',over=D.matches&&D.matches.length&&D.matches.every(m=>m.winner>=0);
-  S.textContent=champ?(BLITZ?`${champ.name} is the World Blitz Champion`:`${champ.name} wins with ${pts(champ.score)} points`):D.phase?(over?ko+' finished':D.matches.some(m=>m.begun)?ko+' under way':'Top four decided · semifinals next'):tied?'All rounds played · play-off for first place':D.current===0?(D.info.live?'Not started yet':'Before round 1')
+  S.textContent=champ?(BLITZ?`${champ.name} is the World Blitz Champion`:`${champ.name} wins with ${pts(champ.score)} points`):D.phase?(over?ko+' finished':D.matches.some(m=>m.begun)?ko+' under way':D.phase==='final'?'Semifinals finished · final next':'Top four decided · semifinals next'):tied?'All rounds played · play-off for first place':D.current===0?(D.info.live?'Not started yet':'Before round 1')
     :waiting?(next-Date.now()>15*60e3?`After round ${D.done} of ${total} · round ${D.current} is paired`:`Round ${D.current} of ${total} is about to start`):left?`Round ${D.current} of ${total} · ${g.length-left} of ${g.length} games finished`:`After round ${D.done} of ${total}`;
 
   N.textContent=D.info.live&&!D.finished&&!D.swissDone&&(!left||waiting&&next>Date.now())&&next?`Round ${D.done+1} starts ${clock(next)}, your time`:D.partial?'Some games are not covered by the broadcast, so the standings may have gaps.':'';
@@ -226,7 +226,7 @@ function games(){
   $('#kshare').hidden=!D.phase||!D.matches.length;
   if(D.phase){
     const R=$('#games');R.replaceChildren();$('#gpager').hidden=$('#done').hidden=true;$('#rh').textContent=D.phase==='semi'?'Semifinals':'Final';
-    $('#rs').textContent=D.expected?'Expected pairings, until Lichess publishes them: first plays fourth, second plays third.':D.matches.length?'Four games, then one sudden-death game if level. The bar shows who is likely to win the match.':'Waiting for Lichess to publish the pairings. First plays fourth, second plays third.';
+    $('#rs').textContent=D.expected&&D.phase==='final'?'Waiting for Lichess to list the games. Four games, then one sudden-death game if level. The bar shows who is likely to win the match.':D.expected?'Expected pairings, until Lichess publishes them: first plays fourth, second plays third.':D.matches.length?'Four games, then one sudden-death game if level. The bar shows who is likely to win the match.':'Waiting for Lichess to publish the pairings. First plays fourth, second plays third.';
     D.matches.forEach(m=>{const a=D.players[m.a],b=D.players[m.b],won=m.winner>=0,p=won?+(m.winner===m.a):m.p,r=mk('div',null,'game'+(pins.includes(a.id)||pins.includes(b.id)?' mine':'')),c=mk('div',null,'mid'),t=mk('div',null,'tri');
       c.append(mk('strong',`${pts(m.x)} – ${pts(m.y)}`));[[p,'--p1'],[1-p,'--draw']].forEach(([v,k])=>{const i=mk('i');i.style.cssText=`width:${v*100}%;background:var(${k})`;t.append(i)});t.setAttribute('aria-hidden','true');
       c.append(t,mk('span',won?(m.sudden?'won in sudden death':'match won'):`${Math.round(p*100)}% / ${100-Math.round(p*100)}%`));

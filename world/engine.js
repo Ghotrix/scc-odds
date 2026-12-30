@@ -520,6 +520,10 @@ async function build(q, progress = () => {}, report = () => {}) {
     const [a, b, c, d] = [1, 2, 3, 4].map(k => place.indexOf(k));
     ko.semis = [[a, d], [b, c]].map(([x, y]) => ({ a: x, b: y, games: [], sudden: null })); expected = true;
   }
+  if (ko && swissDone && !ko.final && ko.semis.length === 2) {   // both semifinals decided: the final, before Lichess lists its games
+    const w = ko.semis.map(decided);
+    if (w.every(x => x >= 0)) { const [a, b] = place[w[0]] < place[w[1]] ? w : [w[1], w[0]]; ko.final = { a, b, games: [], sudden: null }; expected = true; }
+  }
   const key = q.event + '|' + JSON.stringify([players.length, rounds.map(r => r.map(g => [g.w, g.b, g.res])), ko && [ko.semis, ko.final]]);
   let sim = memory.get(key);
   if (!sim) {
